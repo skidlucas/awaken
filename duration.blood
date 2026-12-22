@@ -1,0 +1,32 @@
+namespace awaken
+
+pub const MAX_MINUTES: u32 = 43_200
+
+@derive(Copy, Eq, Show)
+pub enum DurationError { Zero, TooLong }
+
+pub fn to_minutes(days: u32, hours: u32, minutes: u32) -> u32 fails { DurationError } {
+    let total = days.to_u64() * 1440 + hours.to_u64() * 60 + minutes.to_u64()
+    if total == 0 { fail .Zero }
+    if total > MAX_MINUTES.to_u64() { fail .TooLong }
+    total.to_u32()
+}
+
+/// Rounds up, so a session just started shows the full duration it was given.
+pub fn label(remaining: std.time.Duration) -> str {
+    let total = minutes_left(remaining)
+    let days = total / 1440
+    let hours = total % 1440 / 60
+    let minutes = total % 60
+    if days > 0 {
+        if hours > 0 { "$days j $hours h" } else { "$days j" }
+    } else if hours > 0 {
+        if minutes == 0 { "$hours h" } else if minutes < 10 { "$hours h 0$minutes" } else { "$hours h $minutes" }
+    } else {
+        "$minutes min"
+    }
+}
+
+priv fn minutes_left(remaining: std.time.Duration) -> i64 {
+    if remaining.ns <= 0 { 0 } else { (remaining.ns - 1) / MINUTE_NS + 1 }
+}

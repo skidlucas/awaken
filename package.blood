@@ -1,0 +1,31 @@
+Package {
+    name: "awaken"
+    version: "0.1.0"
+    entry: "awaken.main"
+    ffi: Ffi {
+        symbols: [
+            "awaken_*",
+            "objc_autoreleasePoolPush", "blood_objc_try_pool_pop", "pthread_main_np", "objc_allocateClassPair",
+            "objc_registerClassPair", "class_addMethod", "sel_registerName", "NSBeep",
+            "IOPMAssertionCreateWithDescription", "IOPMAssertionSetProperty", "IOPMAssertionRelease",
+            "IOPSCopyPowerSourcesInfo", "IOPSCopyPowerSourcesList", "IOPSGetPowerSourceDescription",
+            "NSObject", "NSApplication", "NSString", "NSDate", "NSEvent", "NSStatusBar", "NSMenu", "NSMenuItem",
+            "NSView", "NSTextField", "NSButton", "NSImage", "NSFont", "NSNumber", "NSNotificationCenter",
+            "retain", "release", "alloc", "init", "stringWithUTF8String:", "sharedApplication",
+            "setActivationPolicy:", "finishLaunching", "sendEvent:", "updateWindows",
+            "nextEventMatchingMask:untilDate:inMode:dequeue:", "postEvent:atStart:",
+            "otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:", "type",
+            "data1", "distantFuture", "dateWithTimeIntervalSinceNow:", "systemStatusBar", "statusItemWithLength:",
+            "button", "setTitle:", "setImage:", "setImagePosition:",
+            "imageWithSystemSymbolName:accessibilityDescription:", "setMenu:", "setAutoenablesItems:",
+            "initWithTitle:action:keyEquivalent:", "setTarget:", "setAction:", "setTag:", "tag", "setState:",
+            "setEnabled:", "removeAllItems", "addItem:", "separatorItem", "setView:", "enclosingMenuItem", "highlightedItem", "keyCode", "currentEvent",
+            "defaultCenter", "addObserver:selector:name:object:", "object", "setKeyEquivalent:", "menu",
+            "cancelTracking", "initWithFrame:", "setFrame:", "addSubview:", "viewWithTag:", "window",
+            "makeFirstResponder:", "setStringValue:", "integerValue", "setAlignment:", "setNextKeyView:",
+            "systemFontOfSize:", "setFont:", "labelWithString:", "buttonWithTitle:target:action:",
+            "numberWithDouble:", "count", "objectAtIndex:", "objectForKey:", "isEqual:",
+        ]
+        macos: Link { frameworks: ["AppKit", "Foundation", "IOKit"] }
+    }
+}

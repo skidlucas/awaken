@@ -1,0 +1,108 @@
+namespace awaken
+
+const PLUGGED: Battery = Battery { percent: 5, on_battery: false }
+const LOW: Battery = Battery { percent: 10, on_battery: true }
+const OK: Battery = Battery { percent: 11, on_battery: true }
+
+/// `m` minutes after Tuesday 2026-12-22 14:05 UTC.
+priv fn at(m: i64) -> std.time.Timestamp { std.time.Timestamp { ns: 1_797_948_300_000_000_000 + m * MINUTE_NS } }
+
+priv fn started(minutes: u32) -> State {
+    let s = State {}
+    let _ = step(mut s, .Add { minutes }, at(0), PLUGGED)
+    s
+}
+
+test "starting holds for the whole duration" {
+    let s = State {}
+    assert step(mut s, .Add { minutes: 30 }, at(0), PLUGGED) == [Action.Hold { seconds: 1800, keep_screen: false }]
+    assert title(s, at(0)) == "30 min"
+    assert title(s, at(1)) == "29 min"
+}
+
+test "adding time moves the end of the running session" {
+    let s = started(60)
+    assert step(mut s, .Add { minutes: 1440 }, at(20), PLUGGED) == [Action.ExtendHold { seconds: 88_800 }]
+    assert title(s, at(20)) == "1 j"
+}
+
+test "a session never exceeds 30 days" {
+    let s = started(43_200)
+    assert step(mut s, .Add { minutes: 43_200 }, at(10), PLUGGED) == [Action.ExtendHold { seconds: 2_592_000 }]
+    assert title(s, at(10)) == "30 j"
+}
+
+test "the session ends on time and only once" {
+    let s = started(30)
+    assert step(mut s, .Tick, at(29), PLUGGED).len() == 0
+    assert step(mut s, .Tick, at(30), PLUGGED) == [Action.Release]
+    assert step(mut s, .Tick, at(31), PLUGGED).len() == 0
+    assert title(s, at(31)) == ""
+}
+
+test "a Mac put to sleep by hand wakes up with the right time left" {
+    let s = started(120)
+    assert step(mut s, .Tick, at(90), PLUGGED).len() == 0
+    assert title(s, at(90)) == "30 min"
+    let late = started(120)
+    assert step(mut late, .Tick, at(600), PLUGGED) == [Action.Release]
+}
+
+test "adding time to a session that ended while the menu was open starts a new one" {
+    let s = started(30)
+    assert step(mut s, .Add { minutes: 60 }, at(35), PLUGGED) == [Action.Release, Action.Hold { seconds: 3600, keep_screen: false }]
+    assert title(s, at(35)) == "1 h"
+}
+
+test "a low battery stops the session and explains why" {
+    let s = started(60)
+    assert step(mut s, .Tick, at(1), OK).len() == 0
+    assert step(mut s, .Tick, at(2), LOW) == [Action.Release]
+    assert menu_view(s, at(2), 0).notice == .Some("Batterie trop faible")
+    assert step(mut s, .Add { minutes: 30 }, at(3), LOW).len() == 0
+    assert title(s, at(3)) == ""
+    assert step(mut s, .Add { minutes: 30 }, at(4), PLUGGED).len() == 1
+    assert menu_view(s, at(4), 0).notice == .None
+}
+
+test "a session that ended on time is not blamed on the battery" {
+    let s = started(30)
+    let _ = step(mut s, .Tick, at(30), LOW)
+    assert menu_view(s, at(30), 0).notice == .None
+}
+
+test "stop releases once" {
+    let s = started(30)
+    assert step(mut s, .Stop, at(1), PLUGGED) == [Action.Release]
+    assert step(mut s, .Stop, at(2), PLUGGED).len() == 0
+}
+
+test "the screen option changes the running request and is saved" {
+    let s = started(30)
+    assert step(mut s, .ToggleScreen, at(10), PLUGGED) == [Action.Hold { seconds: 1200, keep_screen: true }, Action.SaveConfig]
+    let idle = State {}
+    assert step(mut idle, .ToggleScreen, at(0), PLUGGED) == [Action.SaveConfig]
+    assert step(mut idle, .Add { minutes: 1 }, at(0), PLUGGED) == [Action.Hold { seconds: 60, keep_screen: true }]
+}
+
+test "quitting releases then exits" {
+    let s = started(30)
+    assert step(mut s, .Quit, at(1), PLUGGED) == [Action.Release, Action.Exit]
+    let idle = State {}
+    assert step(mut idle, .Quit, at(1), PLUGGED) == [Action.Exit]
+}
+
+test "wakes once a minute during a session and never without one" {
+    assert next_wake(State {}, at(0)) == .None
+    let s = started(30)
+    assert next_wake(s, at(0)) == .Some(std.time.Duration { ns: MINUTE_NS })
+    assert next_wake(s, std.time.Timestamp { ns: at(0).ns + 20_000_000_000 }) == .Some(std.time.Duration { ns: 40_000_000_000 })
+    assert next_wake(s, at(30)) == .Some(std.time.Duration { ns: 0 })
+}
+
+test "the end is written in local time" {
+    assert menu_view(started(60), at(0), 3600).until == .Some("Éveillé jusqu’à 16:05")
+    assert menu_view(started(3120), at(0), 3600).until == .Some("Éveillé jusqu’à jeudi 19:05")
+    assert menu_view(started(540), at(0), 3600).until == .Some("Éveillé jusqu’à mercredi 0:05")
+    assert menu_view(started(14_400), at(0), 3600).until == .Some("Éveillé jusqu’au 1/1 à 15:05")
+}
