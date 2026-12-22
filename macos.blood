@@ -1,0 +1,138 @@
+/// Every macOS declaration the app relies on. Blood cannot check them against the real API: a wrong
+/// type here crashes at run time. Two rules follow:
+/// - a method that may answer `nil` returns `Option<Obj>`, because `nil` in a plain `Obj` traps;
+/// - a struct passed by value is declared `move`, because C receives garbage from a borrowed one.
+namespace awaken
+
+@derive(Copy) @repr(transparent) pub struct Obj { priv raw: u64 }
+@derive(Copy) @repr(transparent) pub struct Sel { priv raw: u64 }
+@derive(Copy) @repr(transparent) pub struct Pool { priv raw: u64 }
+@derive(Copy) @repr(C) pub struct Point { x: f64, y: f64 }
+@derive(Copy) @repr(C) pub struct Rect { x: f64, y: f64, w: f64, h: f64 }
+
+pub extern service Mac {
+    fn pool_push() -> Pool = "objc_autoreleasePoolPush";
+    /// Linking this symbol also makes the compiler emit the section without which Objective-C
+    /// refuses every selector of the binary.
+    fn pool_pop(p: Pool) = "blood_objc_try_pool_pop";
+    fn main_np() -> i32 = "pthread_main_np";
+    fn allocate_pair(parent: Obj, name: std.ffi.CStr, extra: u64) -> Obj = "objc_allocateClassPair";
+    fn register_pair(cls: Obj) = "objc_registerClassPair";
+    fn add_action(cls: Obj, sel: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj) -> ()>, types: std.ffi.CStr) -> u8 = "class_addMethod";
+    fn add_notice(cls: Obj, sel: Sel, f: std.ffi.CFn<fn(Obj, Sel) -> ()>, types: std.ffi.CStr) -> u8 = "class_addMethod";
+    fn sel(name: std.ffi.CStr) -> Sel = "sel_registerName";
+
+    @objc_class("NSObject") fn object_cls() -> Obj;
+    @objc_class("NSApplication") fn app_cls() -> Obj;
+    @objc_class("NSString") fn string_cls() -> Obj;
+    @objc_class("NSDate") fn date_cls() -> Obj;
+    @objc_class("NSEvent") fn event_cls() -> Obj;
+    @objc_class("NSStatusBar") fn status_bar_cls() -> Obj;
+    @objc_class("NSMenu") fn menu_cls() -> Obj;
+    @objc_class("NSMenuItem") fn item_cls() -> Obj;
+    @objc_class("NSView") fn view_cls() -> Obj;
+    @objc_class("NSTextField") fn field_cls() -> Obj;
+    @objc_class("NSButton") fn button_cls() -> Obj;
+    @objc_class("NSImage") fn image_cls() -> Obj;
+    @objc_class("NSFont") fn font_cls() -> Obj;
+    @objc_class("NSNotificationCenter") fn center_cls() -> Obj;
+    @objc_class("NSNumber") fn number_cls() -> Obj;
+
+    @objc("retain") fn retain(o: Obj) -> Obj;
+    @objc("release") fn release(o: Obj);
+    @objc("alloc") fn alloc(cls: Obj) -> Obj;
+    @objc("init") fn init(o: Obj) -> Obj;
+    @objc("stringWithUTF8String:") fn string(cls: Obj, s: std.ffi.CStr) -> Obj;
+
+    @objc("sharedApplication") fn app(cls: Obj) -> Obj;
+    @objc("setActivationPolicy:") fn set_policy(app: Obj, policy: i64) -> bool;
+    @objc("finishLaunching") fn finish_launching(app: Obj);
+    @objc("sendEvent:") fn send_event(app: Obj, ev: Obj);
+    @objc("updateWindows") fn update_windows(app: Obj);
+    @objc("nextEventMatchingMask:untilDate:inMode:dequeue:") fn next_event(app: Obj, mask: u64, until: Obj, mode: Obj, dequeue: bool) -> Option<Obj>;
+    @objc("postEvent:atStart:") fn post_event(app: Obj, ev: Obj, at_start: bool);
+    @objc("otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:")
+    fn other_event(cls: Obj, kind: u64, move at: Point, flags: u64, time: f64, window: i64, context: Option<Obj>, subtype: i16, data1: i64, data2: i64) -> Obj;
+    @objc("type") fn event_type(ev: Obj) -> u64;
+    @objc("data1") fn event_data(ev: Obj) -> i64;
+    /// Raises on anything but a keyboard event.
+    @objc("keyCode") fn key_code(ev: Obj) -> u16;
+    @objc("currentEvent") fn current_event(app: Obj) -> Option<Obj>;
+    @objc("distantFuture") fn distant_future(cls: Obj) -> Obj;
+    @objc("dateWithTimeIntervalSinceNow:") fn date_in(cls: Obj, seconds: f64) -> Obj;
+
+    @objc("systemStatusBar") fn system_bar(cls: Obj) -> Obj;
+    @objc("statusItemWithLength:") fn status_item(bar: Obj, length: f64) -> Obj;
+    @objc("button") fn status_button(item: Obj) -> Obj;
+    @objc("setTitle:") fn set_title(o: Obj, s: Obj);
+    @objc("setImage:") fn set_image(o: Obj, image: Obj);
+    @objc("setImagePosition:") fn set_image_position(o: Obj, pos: u64);
+    @objc("imageWithSystemSymbolName:accessibilityDescription:") fn symbol(cls: Obj, name: Obj, label: Obj) -> Option<Obj>;
+    @objc("setMenu:") fn set_menu(item: Obj, menu: Obj);
+
+    @objc("setAutoenablesItems:") fn set_autoenables(menu: Obj, on: bool);
+    @objc("initWithTitle:action:keyEquivalent:") fn init_item(item: Obj, title: Obj, action: Sel, key: Obj) -> Obj;
+    @objc("setTarget:") fn set_target(o: Obj, target: Obj);
+    @objc("setAction:") fn set_action(o: Obj, action: Sel);
+    @objc("setTag:") fn set_tag(o: Obj, tag: i64);
+    @objc("tag") fn tag(o: Obj) -> i64;
+    @objc("setState:") fn set_state(item: Obj, state: i64);
+    @objc("setEnabled:") fn set_enabled(item: Obj, on: bool);
+    @objc("removeAllItems") fn remove_all_items(menu: Obj);
+    @objc("addItem:") fn add_item(menu: Obj, item: Obj);
+    @objc("separatorItem") fn separator(cls: Obj) -> Obj;
+    @objc("setView:") fn set_view(item: Obj, view: Obj);
+    @objc("setKeyEquivalent:") fn set_key(item: Obj, key: Obj);
+    @objc("enclosingMenuItem") fn enclosing_item(view: Obj) -> Option<Obj>;
+    @objc("menu") fn menu_of(item: Obj) -> Option<Obj>;
+    @objc("highlightedItem") fn highlighted(menu: Obj) -> Option<Obj>;
+    @objc("cancelTracking") fn cancel_tracking(menu: Obj);
+
+    @objc("initWithFrame:") fn init_frame(view: Obj, move frame: Rect) -> Obj;
+    @objc("setFrame:") fn set_frame(view: Obj, move frame: Rect);
+    @objc("addSubview:") fn add_subview(view: Obj, child: Obj);
+    @objc("viewWithTag:") fn view_with_tag(view: Obj, tag: i64) -> Option<Obj>;
+    @objc("window") fn window(view: Obj) -> Option<Obj>;
+    @objc("makeFirstResponder:") fn make_first_responder(window: Obj, view: Obj) -> bool;
+    @objc("setStringValue:") fn set_string(field: Obj, s: Obj);
+    @objc("integerValue") fn integer(field: Obj) -> i64;
+    @objc("setAlignment:") fn set_alignment(field: Obj, a: i64);
+    @objc("setNextKeyView:") fn set_next_key_view(view: Obj, next: Obj);
+    @objc("systemFontOfSize:") fn font(cls: Obj, size: f64) -> Obj;
+    @objc("setFont:") fn set_font(view: Obj, font: Obj);
+    @objc("labelWithString:") fn label(cls: Obj, s: Obj) -> Obj;
+    @objc("buttonWithTitle:target:action:") fn button(cls: Obj, title: Obj, target: Obj, action: Sel) -> Obj;
+
+    @objc("defaultCenter") fn default_center(cls: Obj) -> Obj;
+    @objc("addObserver:selector:name:object:") fn observe(center: Obj, observer: Obj, sel: Sel, name: Obj, from: Obj);
+    @objc("object") fn notification_object(n: Obj) -> Option<Obj>;
+
+    fn beep() = "NSBeep";
+
+    fn hold(kind: Obj, name: Obj, details: Option<Obj>, reason: Option<Obj>, bundle: Option<Obj>, timeout: f64, on_timeout: Obj, mut id: u32) -> i32 = "IOPMAssertionCreateWithDescription";
+    fn set_hold(id: u32, key: Obj, value: Obj) -> i32 = "IOPMAssertionSetProperty";
+    fn release_hold(id: u32) -> i32 = "IOPMAssertionRelease";
+    @objc("numberWithDouble:") fn number(cls: Obj, v: f64) -> Obj;
+
+    fn power_info() -> Option<Obj> = "IOPSCopyPowerSourcesInfo";
+    fn power_list(info: Obj) -> Option<Obj> = "IOPSCopyPowerSourcesList";
+    fn power_source(info: Obj, source: Obj) -> Option<Obj> = "IOPSGetPowerSourceDescription";
+    @objc("count") fn count(array: Obj) -> u64;
+    @objc("objectAtIndex:") fn at(array: Obj, i: u64) -> Obj;
+    @objc("objectForKey:") fn get(dict: Obj, key: Obj) -> Option<Obj>;
+    @objc("isEqual:") fn is_equal(a: Obj, b: Obj) -> bool;
+
+    @c_symbol("awaken_pick") fn pick_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> ()>;
+    @c_symbol("awaken_pick_from_row") fn pick_from_row_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> ()>;
+    @c_symbol("awaken_menu_ended") fn menu_ended_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> ()>;
+    @c_symbol("awaken_row_moved") fn row_moved_cb() -> std.ffi.CFn<fn(Obj, Sel) -> ()>;
+}
+
+pub fn ns(s: std.ffi.CStr) -> Obj needs { Mac } { Mac.string(Mac.string_cls(), s) }
+
+/// `ns` for text built at run time. Text holding a NUL byte becomes empty.
+pub fn ns_text(s: str) -> Obj needs { Mac } {
+    provide { std.mem.Arena } {
+        ns(try { std.ffi.CStr.from_str(s)? } catch { std.Malformed { .. } => c"" })
+    }
+}

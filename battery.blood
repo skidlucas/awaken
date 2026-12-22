@@ -1,0 +1,32 @@
+namespace awaken
+
+const FULL: Battery = Battery { percent: 100, on_battery: false }
+
+pub layer BatteryHost.Mac: BatteryHost needs { Mac } {
+    fn read() -> Battery {
+        let pool = Mac.pool_push()
+        defer Mac.pool_pop(pool)
+        let .Some(info) = Mac.power_info() else { return FULL }
+        defer Mac.release(info)
+        let .Some(sources) = Mac.power_list(info) else { return FULL }
+        defer Mac.release(sources)
+        for i in 0..Mac.count(sources) {
+            if Mac.power_source(info, Mac.at(sources, i)) is .Some(source) {
+                if has(source, c"Type", c"InternalBattery") {
+                    let max = number_in(source, c"Max Capacity")
+                    let percent = if max > 0 { (number_in(source, c"Current Capacity") * 100 / max).to_u32() } else { 100u32 }
+                    return Battery { percent, on_battery: has(source, c"Power Source State", c"Battery Power") }
+                }
+            }
+        }
+        FULL
+    }
+}
+
+priv fn has(source: Obj, key: std.ffi.CStr, value: std.ffi.CStr) -> bool needs { Mac } {
+    if Mac.get(source, ns(key)) is .Some(v) { Mac.is_equal(v, ns(value)) } else { false }
+}
+
+priv fn number_in(source: Obj, key: std.ffi.CStr) -> i64 needs { Mac } {
+    if Mac.get(source, ns(key)) is .Some(v) { std.num.max<i64>(Mac.integer(v), 0) } else { 0 }
+}

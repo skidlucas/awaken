@@ -1,0 +1,62 @@
+namespace awaken
+
+/// Runs until the user quits. `dir` holds the settings.
+pub fn run(dir: str) needs { MenuBar, Power, BatteryHost, std.sys.Clock, std.sys.Fs, std.sys.Stdio } {
+    let s = State { keep_screen: Config.load(dir).keep_screen }
+    let held: Option<Hold> = .None
+    let shown_title: Option<str> = .None
+    let shown_menu: Option<MenuView> = .None
+    while true {
+        let now = std.sys.Clock.wall()
+        let t = title(s, now)
+        if shown_title != .Some(t.clone()) {
+            MenuBar.set_title(t)
+            shown_title = .Some(t)
+        }
+        let zone_at = if s.until is .Some(end) { end } else { now }
+        let m = menu_view(s, now, std.sys.Clock.zone_offset(zone_at) ?? 0)
+        if shown_menu != .Some(m.clone()) {
+            MenuBar.set_menu(m)
+            shown_menu = .Some(m)
+        }
+        let ev = MenuBar.next_event(next_wake(s, now))
+        for action in step(mut s, ev, std.sys.Clock.wall(), BatteryHost.read()) {
+            match action {
+                .Exit => { return }
+                .SaveConfig => {
+                    try { Config.save(Config { keep_screen: s.keep_screen }, dir)? } catch { std.sys.IoError { .. } => log("réglages non enregistrés") }
+                }
+                .Release => { release(mut held) }
+                .Hold { seconds, keep_screen } => { replace_hold(mut held, mut s, seconds, keep_screen) }
+                .ExtendHold { seconds } => {
+                    let extended = if held is .Some(h) {
+                        try { Power.extend(h, seconds)?; true } catch { PowerError { .. } => false }
+                    } else { false }
+                    if !extended { replace_hold(mut held, mut s, seconds, s.keep_screen) }
+                }
+            }
+        }
+    }
+}
+
+/// Asks for the new hold before dropping the old one, so the Mac is never free to sleep in between.
+/// When macOS refuses, the session ends: the menu must not promise an awake Mac.
+priv fn replace_hold(mut held: Option<Hold>, mut s: State, seconds: u64, keep_screen: bool) needs { Power, std.sys.Stdio } {
+    let next: Option<Hold> = try { .Some(Power.hold(seconds, keep_screen)?) } catch {
+        PowerError { code } => { log("éveil refusé par macOS ($code)"); .None }
+    }
+    release(mut held)
+    held = next
+    if held is .None { s.until = .None }
+}
+
+priv fn release(mut held: Option<Hold>) needs { Power, std.sys.Stdio } {
+    if held is .Some(h) {
+        try { Power.release(h)? } catch { PowerError { code } => log("éveil non libéré ($code)") }
+    }
+    held = .None
+}
+
+priv fn log(text: str) needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("awaken: $text")
+}

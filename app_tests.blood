@@ -1,0 +1,95 @@
+namespace awaken
+
+struct Tape { events: Vec<Event>, log: Vec<str>, holds: u32, refuse: bool }
+
+/// Plays `events` as if the user had clicked them, then quits, and records every call in order.
+service Script {
+    fn load(events: Vec<Event>, refuse: bool);
+    fn log() -> Vec<str>;
+}
+
+layer Fakes(): Script, MenuBar, Power {
+    let tape: std.sync.Shared<std.sync.Mutex<Tape>> = std.sync.Shared.new_mutex<Tape>(Tape { events: [], log: [], holds: 0, refuse: false })
+    fn load(events: Vec<Event>, refuse: bool) {
+        std.sync.Shared.with_mutex<Tape, ()>(tape, |mut t: Tape| { t.events = events.clone(); t.refuse = refuse })
+    }
+    fn log() -> Vec<str> { std.sync.Shared.with_mutex<Tape, Vec<str>>(tape, |mut t: Tape| { t.log.clone() }) }
+    fn set_title(title: str) { std.sync.Shared.with_mutex<Tape, ()>(tape, |mut t: Tape| { t.log.push("title [$title]") }) }
+    fn set_menu(m: MenuView) {
+        let kind = if m.until is .Some(_) { "session" } else { "idle" }
+        std.sync.Shared.with_mutex<Tape, ()>(tape, |mut t: Tape| { t.log.push("menu $kind ${m.keep_screen}") })
+    }
+    fn next_event(_timeout: Option<std.time.Duration>) -> Event {
+        std.sync.Shared.with_mutex<Tape, Event>(tape, |mut t: Tape| { t.events.remove(0) ?? Event.Quit })
+    }
+    fn hold(seconds: u64, keep_screen: bool) -> Hold fails { PowerError } {
+        let id = std.sync.Shared.with_mutex<Tape, u32>(tape, |mut t: Tape| {
+            if t.refuse { t.log.push("refused"); 0u32 } else {
+                t.holds += 1
+                t.log.push("hold ${t.holds} $seconds $keep_screen")
+                t.holds
+            }
+        })
+        if id == 0 { fail PowerError { code: -1 } }
+        Hold { id }
+    }
+    fn extend(h: Hold, seconds: u64) fails { PowerError } {
+        std.sync.Shared.with_mutex<Tape, ()>(tape, |mut t: Tape| { t.log.push("extend ${h.id} $seconds") })
+    }
+    fn release(h: Hold) fails { PowerError } {
+        std.sync.Shared.with_mutex<Tape, ()>(tape, |mut t: Tape| { t.log.push("release ${h.id}") })
+    }
+}
+
+layer FakeBattery(): BatteryHost { fn read() -> Battery { Battery { percent: 80, on_battery: true } } }
+
+fn play(events: Vec<Event>, refuse: bool) -> Vec<str> needs { std.sys.Fs } {
+    provide { Fakes(), FakeBattery(), std.sys.Clock.Fixed, std.sys.Stdio.Null } {
+        Script.load(events, refuse)
+        run("/cfg")
+        Script.log()
+    }
+}
+
+test "a session is held, extended in place, then released" {
+    provide { std.sys.MemFs } {
+        assert play([Event.Add { minutes: 30 }, Event.Add { minutes: 60 }, Event.Stop], false) == [
+            "title []", "menu idle false",
+            "hold 1 1800 false", "title [30 min]", "menu session false",
+            "extend 1 5400", "title [1 h 30]", "menu session false",
+            "release 1", "title []", "menu idle false",
+        ]
+    }
+}
+
+test "the screen option asks for the new hold before dropping the old one, and survives a restart" {
+    provide { std.sys.MemFs } {
+        assert play([Event.Add { minutes: 30 }, Event.ToggleScreen], false) == [
+            "title []", "menu idle false",
+            "hold 1 1800 false", "title [30 min]", "menu session false",
+            "hold 2 1800 true", "release 1", "menu session true",
+            "release 2",
+        ]
+        assert play([], false) == ["title []", "menu idle true"]
+    }
+}
+
+test "nothing is redrawn when nothing changed" {
+    provide { std.sys.MemFs } {
+        assert play([Event.Tick, Event.Tick, Event.Tick], false) == ["title []", "menu idle false"]
+    }
+}
+
+test "the menu does not promise an awake Mac when macOS refuses" {
+    provide { std.sys.MemFs } {
+        assert play([Event.Add { minutes: 30 }], true) == ["title []", "menu idle false", "refused"]
+    }
+}
+
+test "damaged settings give the defaults" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/cfg")?
+        std.sys.write_text("/cfg/config.json", "{oops")?
+        assert !Config.load("/cfg").keep_screen
+    }
+}

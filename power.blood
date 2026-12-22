@@ -1,0 +1,24 @@
+namespace awaken
+
+pub layer Power.Mac: Power needs { Mac } {
+    fn hold(seconds: u64, keep_screen: bool) -> Hold fails { PowerError } {
+        let pool = Mac.pool_push()
+        defer Mac.pool_pop(pool)
+        let kind = ns(if keep_screen { c"PreventUserIdleDisplaySleep" } else { c"PreventUserIdleSystemSleep" })
+        let id: u32 = 0
+        // TurnOff keeps the request's number valid after the timeout, so it can still be released.
+        let code = Mac.hold(kind, ns(c"awaken"), .None, .None, .None, seconds.to_f64(), ns(c"TimeoutActionTurnOff"), mut id)
+        if code != 0 { fail PowerError { code } }
+        Hold { id }
+    }
+    fn extend(h: Hold, seconds: u64) fails { PowerError } {
+        let pool = Mac.pool_push()
+        defer Mac.pool_pop(pool)
+        let code = Mac.set_hold(h.id, ns(c"TimeoutSeconds"), Mac.number(Mac.number_cls(), seconds.to_f64()))
+        if code != 0 { fail PowerError { code } }
+    }
+    fn release(h: Hold) fails { PowerError } {
+        let code = Mac.release_hold(h.id)
+        if code != 0 { fail PowerError { code } }
+    }
+}

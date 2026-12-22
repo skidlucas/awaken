@@ -1,0 +1,10 @@
+namespace awaken
+
+pub fn main() needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdio } {
+    let home = std.sys.Env.var("HOME") ?? "."
+    provide { Mac } {
+        provide { MenuBar.Mac, Power.Mac, BatteryHost.Mac } {
+            run("$home/Library/Application Support/awaken")
+        }
+    }
+}

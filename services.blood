@@ -1,0 +1,29 @@
+/// What the app asks of the system. Each service has a macOS layer and a fake one in the tests.
+namespace awaken
+
+/// A request to stay awake, as macOS numbers it.
+@derive(Copy, Eq, Show)
+pub struct Hold { id: u32 }
+
+@derive(Copy, Eq, Show)
+pub struct PowerError { code: i32 }
+
+pub service Power {
+    /// macOS drops the request by itself after `seconds`, or when the app exits.
+    fn hold(seconds: u64, keep_screen: bool) -> Hold fails { PowerError };
+    fn extend(h: Hold, seconds: u64) fails { PowerError };
+    fn release(h: Hold) fails { PowerError };
+}
+
+pub service BatteryHost {
+    /// A Mac without a battery reads as plugged in and full.
+    fn read() -> Battery;
+}
+
+pub service MenuBar {
+    /// `title` is the time left, empty without a session.
+    fn set_title(title: str);
+    fn set_menu(m: MenuView);
+    /// Waits for a choice in the menu, or answers `Tick` after `timeout`.
+    fn next_event(timeout: Option<std.time.Duration>) -> Event;
+}

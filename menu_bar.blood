@@ -1,0 +1,240 @@
+namespace awaken
+
+const DAYS: i64 = 1
+const HOURS: i64 = 2
+const MINUTES: i64 = 3
+
+// What a click sends to the event loop: a ready-made duration in minutes, or one of these.
+const PICK_ROW: i64 = -1
+const PICK_STOP: i64 = -2
+const PICK_SCREEN: i64 = -3
+const PICK_QUIT: i64 = -4
+
+const EVENT_KEY_DOWN: u64 = 10
+const EVENT_KEY_UP: u64 = 11
+const EVENT_PICK: u64 = 15
+const KEY_RETURN: u16 = 36
+const KEY_ENTER: u16 = 76
+const ANY_EVENT: u64 = 0xFFFF_FFFF_FFFF_FFFF
+
+@derive(Copy)
+pub struct Bar {
+    app: Obj
+    button: Obj
+    menu: Obj
+    target: Obj
+    /// The line holding the three fields. Kept across menu rebuilds, unlike the other lines.
+    row_item: Obj
+    row: Obj
+    row_button: Obj
+}
+
+pub layer MenuBar.Mac: MenuBar needs { Mac } {
+    let bar: Bar = open_bar()
+    fn set_title(title: str) {
+        let pool = Mac.pool_push()
+        defer Mac.pool_pop(pool)
+        let icon = ns(if title == "" { c"eye" } else { c"eye.fill" })
+        if Mac.symbol(Mac.image_cls(), icon, ns(c"awaken")) is .Some(image) { Mac.set_image(bar.button, image) }
+        Mac.set_title(bar.button, ns_text(title))
+    }
+    fn set_menu(m: MenuView) {
+        let pool = Mac.pool_push()
+        defer Mac.pool_pop(pool)
+        fill_menu(bar, m)
+    }
+    fn next_event(timeout: Option<std.time.Duration>) -> Event {
+        let outer = Mac.pool_push()
+        defer Mac.pool_pop(outer)
+        let until = match timeout {
+            .Some(d) => Mac.date_in(Mac.date_cls(), d.ns.to_f64() / 1_000_000_000.0)
+            .None => Mac.distant_future(Mac.date_cls())
+        }
+        while true {
+            if handle_next(bar, until) is .Some(ev) { return ev }
+        }
+        .Tick
+    }
+}
+
+priv fn open_bar() -> Bar needs { Mac } {
+    let pool = Mac.pool_push()
+    defer Mac.pool_pop(pool)
+    let app = Mac.app(Mac.app_cls())
+    // Accessory: no Dock icon, no menu of its own.
+    let _ = Mac.set_policy(app, 1)
+    Mac.finish_launching(app)
+
+    let target_cls = Mac.allocate_pair(Mac.object_cls(), c"AwakenTarget", 0)
+    let _ = Mac.add_action(target_cls, Mac.sel(c"pick:"), Mac.pick_cb(), c"v@:@")
+    let _ = Mac.add_action(target_cls, Mac.sel(c"pickFromRow:"), Mac.pick_from_row_cb(), c"v@:@")
+    let _ = Mac.add_action(target_cls, Mac.sel(c"menuEnded:"), Mac.menu_ended_cb(), c"v@:@")
+    Mac.register_pair(target_cls)
+    let target = Mac.init(Mac.alloc(target_cls))
+
+    let item = Mac.retain(Mac.status_item(Mac.system_bar(Mac.status_bar_cls()), -1.0))
+    let button = Mac.status_button(item)
+    Mac.set_image_position(button, 2)
+    let menu = Mac.init(Mac.alloc(Mac.menu_cls()))
+    Mac.set_autoenables(menu, false)
+    Mac.set_menu(item, menu)
+    Mac.observe(Mac.default_center(Mac.center_cls()), target, Mac.sel(c"menuEnded:"), ns(c"NSMenuDidEndTrackingNotification"), menu)
+
+    let (row, row_button) = open_row(target)
+    let row_item = new_item("", target, PICK_ROW)
+    Mac.set_view(row_item, row)
+    Bar { app, button, menu, target, row_item, row, row_button }
+}
+
+priv fn open_row(target: Obj) -> (Obj, Obj) needs { Mac } {
+    let row_cls = Mac.allocate_pair(Mac.view_cls(), c"AwakenRow", 0)
+    let _ = Mac.add_notice(row_cls, Mac.sel(c"viewDidMoveToWindow"), Mac.row_moved_cb(), c"v@:")
+    Mac.register_pair(row_cls)
+    let row = Mac.init_frame(Mac.alloc(row_cls), Rect { x: 0.0, y: 0.0, w: 250.0, h: 84.0 })
+
+    let days = add_field(row, DAYS, 16.0, c"jours")
+    let hours = add_field(row, HOURS, 92.0, c"heures")
+    let minutes = add_field(row, MINUTES, 168.0, c"minutes")
+    Mac.set_next_key_view(days, hours)
+    Mac.set_next_key_view(hours, minutes)
+    Mac.set_next_key_view(minutes, days)
+
+    let button = Mac.button(Mac.button_cls(), ns(c""), target, Mac.sel(c"pickFromRow:"))
+    Mac.set_frame(button, Rect { x: 16.0, y: 2.0, w: 218.0, h: 28.0 })
+    Mac.set_tag(button, PICK_ROW)
+    Mac.add_subview(row, button)
+    (row, button)
+}
+
+priv fn add_field(row: Obj, tag: i64, x: f64, unit: std.ffi.CStr) -> Obj needs { Mac } {
+    let field = Mac.init_frame(Mac.alloc(Mac.field_cls()), Rect { x, y: 54.0, w: 66.0, h: 24.0 })
+    Mac.set_tag(field, tag)
+    Mac.set_alignment(field, 1)
+    Mac.set_string(field, ns(c"0"))
+    Mac.add_subview(row, field)
+    let label = Mac.label(Mac.field_cls(), ns(unit))
+    Mac.set_font(label, Mac.font(Mac.font_cls(), 10.0))
+    Mac.set_alignment(label, 1)
+    Mac.set_frame(label, Rect { x, y: 36.0, w: 66.0, h: 15.0 })
+    Mac.add_subview(row, label)
+    field
+}
+
+priv fn fill_menu(bar: Bar, m: MenuView) needs { Mac } {
+    Mac.remove_all_items(bar.menu)
+    let running = m.until is .Some(_)
+    let heading = if running { m.until } else { m.notice }
+    if heading is .Some(text) {
+        let item = new_item(text, bar.target, 0)
+        Mac.set_enabled(item, false)
+        append(bar, item)
+        add_separator(bar)
+    }
+    Mac.set_title(bar.row_button, ns(if running { c"Ajouter" } else { c"Démarrer" }))
+    Mac.add_item(bar.menu, bar.row_item)
+    add_separator(bar)
+    if running {
+        append(bar, new_item("Arrêter maintenant", bar.target, PICK_STOP))
+    } else {
+        append(bar, new_item("30 minutes", bar.target, 30))
+        append(bar, new_item("1 heure", bar.target, 60))
+        append(bar, new_item("2 heures", bar.target, 120))
+        append(bar, new_item("4 heures", bar.target, 240))
+    }
+    add_separator(bar)
+    let screen = new_item("Garder l’écran allumé", bar.target, PICK_SCREEN)
+    Mac.set_state(screen, if m.keep_screen { 1 } else { 0 })
+    append(bar, screen)
+    let quit = new_item("Quitter", bar.target, PICK_QUIT)
+    Mac.set_key(quit, ns(c"q"))
+    append(bar, quit)
+}
+
+/// The caller owns the item.
+priv fn new_item(title: str, target: Obj, tag: i64) -> Obj needs { Mac } {
+    let item = Mac.init_item(Mac.alloc(Mac.item_cls()), ns_text(title), Mac.sel(c"pick:"), ns(c""))
+    Mac.set_target(item, target)
+    Mac.set_tag(item, tag)
+    item
+}
+
+priv fn append(bar: Bar, item: Obj) needs { Mac } {
+    Mac.add_item(bar.menu, item)
+    Mac.release(item)
+}
+
+priv fn add_separator(bar: Bar) needs { Mac } { Mac.add_item(bar.menu, Mac.separator(Mac.item_cls())) }
+
+priv fn handle_next(bar: Bar, until: Obj) -> Option<Event> needs { Mac } {
+    let pool = Mac.pool_push()
+    defer Mac.pool_pop(pool)
+    let .Some(ev) = Mac.next_event(bar.app, ANY_EVENT, until, ns(c"kCFRunLoopDefaultMode"), true) else { return .Some(.Tick) }
+    if Mac.event_type(ev) == EVENT_PICK { return picked(bar, Mac.event_data(ev)) }
+    // Returns only once the menu is closed, when this event opens it.
+    Mac.send_event(bar.app, ev)
+    .None
+}
+
+priv fn picked(bar: Bar, tag: i64) -> Option<Event> needs { Mac } {
+    if tag > 0 { return .Some(.Add { minutes: tag.to_u32() }) }
+    if tag == PICK_STOP { return .Some(.Stop) }
+    if tag == PICK_SCREEN { return .Some(.ToggleScreen) }
+    if tag == PICK_QUIT { return .Some(.Quit) }
+    if tag != PICK_ROW { return .None }
+    try {
+        .Some(.Add { minutes: to_minutes(field(bar, DAYS), field(bar, HOURS), field(bar, MINUTES))? })
+    } catch {
+        DurationError.Zero | DurationError.TooLong => { Mac.beep(); .None }
+    }
+}
+
+priv fn field(bar: Bar, tag: i64) -> u32 needs { Mac } {
+    let .Some(f) = Mac.view_with_tag(bar.row, tag) else { return 0 }
+    std.num.min<i64>(std.num.max<i64>(Mac.integer(f), 0), 4_294_967_295).to_u32()
+}
+
+/// Clicks reach the event loop as posted events: a C callback has no access to the app's state.
+priv fn post_pick(tag: i64) needs { Mac } {
+    let ev = Mac.other_event(Mac.event_cls(), EVENT_PICK, Point { x: 0.0, y: 0.0 }, 0, 0.0, 0, .None, 0, tag, 0)
+    Mac.post_event(Mac.app(Mac.app_cls()), ev, false)
+}
+
+@c_fn("awaken_pick") pub fn pick(_this: Obj, _cmd: Sel, item: Obj) {
+    provide { Mac } { post_pick(Mac.tag(item)) }
+}
+
+@c_fn("awaken_pick_from_row") pub fn pick_from_row(_this: Obj, _cmd: Sel, button: Obj) {
+    provide { Mac } {
+        // A click inside a custom line does not close the menu by itself.
+        if Mac.enclosing_item(button) is .Some(item) {
+            if Mac.menu_of(item) is .Some(menu) { Mac.cancel_tracking(menu) }
+        }
+        post_pick(Mac.tag(button))
+    }
+}
+
+/// Return never reaches the fields: the menu takes it, closes, and ignores a custom line. So a menu
+/// closed by Return while on that line, or on none, counts as a click on the button.
+@c_fn("awaken_menu_ended") pub fn menu_ended(_this: Obj, _cmd: Sel, notification: Obj) {
+    provide { Mac } {
+        let .Some(ev) = Mac.current_event(Mac.app(Mac.app_cls())) else { return }
+        let kind = Mac.event_type(ev)
+        if kind != EVENT_KEY_DOWN && kind != EVENT_KEY_UP { return }
+        let key = Mac.key_code(ev)
+        if key != KEY_RETURN && key != KEY_ENTER { return }
+        let .Some(menu) = Mac.notification_object(notification) else { return }
+        let on_row = if Mac.highlighted(menu) is .Some(item) { Mac.tag(item) == PICK_ROW } else { true }
+        if on_row { post_pick(PICK_ROW) }
+    }
+}
+
+/// Runs each time the menu opens, when the line enters the menu's window.
+@c_fn("awaken_row_moved") pub fn row_moved(this: Obj, _cmd: Sel) {
+    provide { Mac } {
+        let .Some(window) = Mac.window(this) else { return }
+        for tag in DAYS..=MINUTES {
+            if Mac.view_with_tag(this, tag) is .Some(f) { Mac.set_string(f, ns(c"0")) }
+        }
+        if Mac.view_with_tag(this, DAYS) is .Some(f) { let _ = Mac.make_first_responder(window, f) }
+    }
+}
