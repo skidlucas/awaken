@@ -28,6 +28,11 @@ pub service LoginItem {
     fn toggle() fails { LoginError };
 }
 
+pub service LanguageHost {
+    /// The language the user reads the system in.
+    fn read() -> Language;
+}
+
 pub service MenuBar {
     /// `title` is the time left, empty without a session. `warn` shows that the battery got in the way.
     fn set_title(title: str, warn: bool);

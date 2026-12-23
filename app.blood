@@ -1,21 +1,22 @@
 namespace awaken
 
 /// Runs until the user quits. `dir` holds the settings.
-pub fn run(dir: str) needs { MenuBar, Power, BatteryHost, LoginItem, std.sys.Clock, std.sys.Fs, std.sys.Stdio } {
+pub fn run(dir: str) needs { MenuBar, Power, BatteryHost, LoginItem, LanguageHost, std.sys.Clock, std.sys.Fs, std.sys.Stdio } {
     let s = State { keep_screen: Config.load(dir).keep_screen, battery_low: BatteryHost.read().is_low() }
+    let language = LanguageHost.read()
     let held: Option<Hold> = .None
     let shown_title: Option<(str, bool)> = .None
     let shown_menu: Option<MenuView> = .None
     while true {
         let now = std.sys.Clock.wall()
-        let t = (title(s, now), s.warns())
+        let t = (title(s, now, language), s.warns())
         if shown_title != .Some(t.clone()) {
             MenuBar.set_title(t.0, t.1)
             shown_title = .Some(t)
         }
         let zone = std.sys.Clock.zone_offset(now) ?? 0
         let end_zone = if s.until is .Some(end) { std.sys.Clock.zone_offset(end) ?? 0 } else { zone }
-        let m = menu_view(s, now, zone, end_zone)
+        let m = menu_view(s, now, zone, end_zone, language)
         if shown_menu != .Some(m.clone()) {
             MenuBar.set_menu(m)
             shown_menu = .Some(m)

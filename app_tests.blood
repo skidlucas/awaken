@@ -47,10 +47,12 @@ layer Fakes(): Script, MenuBar, Power, LoginItem {
     }
 }
 
+layer FakeLanguage(): LanguageHost { fn read() -> Language { .English } }
+
 layer FakeBattery(): BatteryHost { fn read() -> Battery { Battery { percent: 80, on_battery: true } } }
 
 fn play(events: Vec<Event>, refuse: bool) -> Vec<str> needs { std.sys.Fs } {
-    provide { Fakes(), FakeBattery(), std.sys.Clock.Fixed, std.sys.Stdio.Null } {
+    provide { Fakes(), FakeBattery(), FakeLanguage(), std.sys.Clock.Fixed, std.sys.Stdio.Null } {
         Script.load(events, refuse)
         run("/cfg")
         Script.log()

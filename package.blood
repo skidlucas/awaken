@@ -11,7 +11,7 @@ Package {
             "IOPSCopyPowerSourcesInfo", "IOPSCopyPowerSourcesList", "IOPSGetPowerSourceDescription",
             "IOPSNotificationCreateRunLoopSource", "CFRunLoopGetMain", "CFRunLoopAddSource",
             "NSObject", "NSApplication", "NSString", "NSDate", "NSEvent", "NSStatusBar", "NSMenu", "NSMenuItem",
-            "NSView", "NSTextField", "NSButton", "NSImage", "NSFont", "NSNumber", "NSNotificationCenter",
+            "NSView", "NSTextField", "NSButton", "NSImage", "NSFont", "NSNumber", "NSNotificationCenter", "NSLocale", "preferredLanguages",
             "retain", "release", "alloc", "init", "stringWithUTF8String:", "sharedApplication",
             "setActivationPolicy:", "finishLaunching", "sendEvent:", "updateWindows",
             "nextEventMatchingMask:untilDate:inMode:dequeue:", "postEvent:atStart:",

@@ -1,0 +1,44 @@
+namespace awaken
+
+test "French is used for every kind of French, and English for the rest" {
+    assert Language.from_code("fr") == .French
+    assert Language.from_code("fr-FR") == .French
+    assert Language.from_code("fr-CA") == .French
+    assert Language.from_code("en-FR") == .English
+    assert Language.from_code("fry") == .English
+    assert Language.from_code("") == .English
+}
+
+priv fn french(minutes: i64) -> str { label(std.time.Duration { ns: minutes * MINUTE_NS }, .French) }
+
+test "French durations" {
+    assert french(0) == "0 min"
+    assert french(45) == "45 min"
+    assert french(60) == "1 h"
+    assert french(65) == "1 h 05"
+    assert french(200) == "3 h 20"
+    assert french(1440) == "1 j"
+    assert french(3125) == "2 j 4 h"
+    assert exact_label(2 * 1440 + 270, .French) == "2 j 4 h 30"
+    assert exact_label(1440 + 5, .French) == "1 j 5 min"
+}
+
+priv fn french_end(minutes: u32) -> Option<str> { menu_view(started(minutes), at(0), 3600, 3600, .French).until }
+
+test "the end of a session in French" {
+    assert french_end(60) == .Some("Éveillé jusqu’à 16:05")
+    assert french_end(540) == .Some("Éveillé jusqu’à demain 00:05")
+    assert french_end(3120) == .Some("Éveillé jusqu’à jeudi 19:05")
+    assert french_end(14_400) == .Some("Éveillé jusqu’au 01/01 à 15:05")
+}
+
+test "the battery notices in French" {
+    let s = started(60)
+    let _ = step(mut s, .Tick, at(2), LOW)
+    assert menu_view(s, at(2), 0, 0, .French).notice == .Some("Arrêté par la batterie : branche")
+    let _ = step(mut s, .Tick, at(4), PLUGGED)
+    assert menu_view(s, at(4), 0, 0, .French).notice == .Some("Arrêté par la batterie : relance")
+    let idle = State {}
+    let _ = step(mut idle, .Tick, at(0), LOW)
+    assert menu_view(idle, at(0), 0, 0, .French).notice == .Some("Batterie faible : à brancher")
+}

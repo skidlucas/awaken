@@ -44,6 +44,7 @@ pub extern service Mac {
     @objc_class("NSNotificationCenter") fn center_cls() -> Obj;
     @objc_class("SMAppService") fn login_cls() -> Obj;
     @objc_class("NSNumber") fn number_cls() -> Obj;
+    @objc_class("NSLocale") fn locale_cls() -> Obj;
 
     @objc("retain") fn retain(o: Obj) -> Obj;
     @objc("release") fn release(o: Obj);
@@ -141,6 +142,8 @@ pub extern service Mac {
     @objc("object") fn notification_object(n: Obj) -> Option<Obj>;
 
     fn beep() = "NSBeep";
+
+    @objc("preferredLanguages") fn preferred_languages(cls: Obj) -> Obj;
 
     @objc("mainAppService") fn login_item(cls: Obj) -> Obj;
     @objc("status") fn login_status(item: Obj) -> i64;

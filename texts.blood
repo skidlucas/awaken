@@ -1,0 +1,109 @@
+/// Everything the app shows, in each language. Nothing here names the system it runs on.
+namespace awaken
+
+@derive(Copy, Eq, Show)
+pub enum Language { English, French }
+
+/// `code` is a language as the system writes it, such as `fr-FR`. English stands in for the others.
+pub fn Language.from_code(code: str) -> Language {
+    if code == "fr" || std.text.starts_with(code, "fr-") { .French } else { .English }
+}
+
+pub struct Texts {
+    days: str
+    hours: str
+    minutes: str
+    start: str
+    add: str
+    half_hour: str
+    one_hour: str
+    two_hours: str
+    four_hours: str
+    stop: str
+    keep_screen: str
+    open_at_login: str
+    quit: str
+    battery_alert: str
+    stopped_plug_in: str
+    refused: str
+    stopped_start_again: str
+    battery_low: str
+}
+
+const ENGLISH: Texts = Texts {
+    days: "days"
+    hours: "hours"
+    minutes: "minutes"
+    start: "Start"
+    add: "Add"
+    half_hour: "30 minutes"
+    one_hour: "1 hour"
+    two_hours: "2 hours"
+    four_hours: "4 hours"
+    stop: "Stop now"
+    keep_screen: "Keep screen on"
+    open_at_login: "Open at login"
+    quit: "Quit"
+    battery_alert: "awaken, battery alert"
+    stopped_plug_in: "Stopped by battery: plug in"
+    refused: "Not started: plug in, then retry"
+    stopped_start_again: "Stopped by battery: start again"
+    battery_low: "Low battery: plug in to start"
+}
+
+const FRENCH: Texts = Texts {
+    days: "jours"
+    hours: "heures"
+    minutes: "minutes"
+    start: "Démarrer"
+    add: "Ajouter"
+    half_hour: "30 minutes"
+    one_hour: "1 heure"
+    two_hours: "2 heures"
+    four_hours: "4 heures"
+    stop: "Arrêter maintenant"
+    keep_screen: "Garder l’écran allumé"
+    open_at_login: "Lancer au démarrage"
+    quit: "Quitter"
+    battery_alert: "awaken, alerte batterie"
+    stopped_plug_in: "Arrêté par la batterie : branche"
+    refused: "Batterie : branche, puis relance"
+    stopped_start_again: "Arrêté par la batterie : relance"
+    battery_low: "Batterie faible : à brancher"
+}
+
+pub fn texts(l: Language) -> Texts { match l { .English => ENGLISH, .French => FRENCH } }
+
+/// `days` counts the midnights between now and `end`, which is in local time.
+pub fn end_text(end: std.time.DateTime, days: i64, l: Language) -> str {
+    let at = "${two_digits(end.time.hour.to_u64())}:${two_digits(end.time.minute.to_u64())}"
+    let day = end.date.day.to_u64()
+    match l {
+        .English => {
+            if days == 0 { "Awake until $at" }
+            else if days == 1 { "Awake until tomorrow $at" }
+            else if days < 7 { "Awake until ${std.time.weekday_long(std.time.weekday(end.date))} $at" }
+            else { "Awake until $day ${std.time.month_short(end.date.month)} $at" }
+        }
+        .French => {
+            if days == 0 { "Éveillé jusqu’à $at" }
+            else if days == 1 { "Éveillé jusqu’à demain $at" }
+            else if days < 7 { "Éveillé jusqu’à ${french_weekday(std.time.weekday(end.date))} $at" }
+            else { "Éveillé jusqu’au ${two_digits(day)}/${two_digits(end.date.month.to_u64())} à $at" }
+        }
+    }
+}
+
+priv fn french_weekday(d: std.time.Weekday) -> str {
+    match d {
+        .Mon => "lundi"
+        .Tue => "mardi"
+        .Wed => "mercredi"
+        .Thu => "jeudi"
+        .Fri => "vendredi"
+        .Sat => "samedi"
+        .Sun => "dimanche"
+    }
+}
+
+priv fn two_digits(n: u64) -> str { if n < 10 { "0$n" } else { "$n" } }

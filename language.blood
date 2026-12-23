@@ -1,0 +1,16 @@
+namespace awaken
+
+pub layer LanguageHost.Mac: LanguageHost needs { Mac } {
+    fn read() -> Language {
+        let pool = Mac.pool_push()
+        defer Mac.pool_pop(pool)
+        system_language()
+    }
+}
+
+/// Also called by the C callbacks, which have no access to the app's state.
+pub fn system_language() -> Language needs { Mac } {
+    let preferred = Mac.preferred_languages(Mac.locale_cls())
+    if Mac.count(preferred) == 0 { return .English }
+    Language.from_code(Mac.utf8(Mac.at(preferred, 0)) ?? "")
+}

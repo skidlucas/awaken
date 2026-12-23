@@ -30,7 +30,8 @@ These checks ran on test variants built outside the project, from the same code 
 | ✅ | Memory, about 10,600 redraws | Stable at 83 MB |
 | ✅ | After the UX pass (23 December), old and new versions side by side for 1 minute | CPU when idle 0.002% and 0.001%; in session 0.044% and 0.042%. Own memory when idle 14.2 and 14.6 MB; in session 15.9 and 16.0 MB |
 | ✅ | After opening the menu 80 times | 24.6 and 24.8 MB, stable from the 20th opening; about 55 ms of CPU per opening in both cases |
-| ✅ | Rules and loop | 37 tests (`blood test`) |
+| ✅ | Rules and loop | 41 tests (`blood test`) |
+| ✅ | French and English (23 December) | The menu opened in both, forced with `-AppleLanguages`, and in French by default on this French Mac. All 38 keyboard and mouse checks passed in French |
 | ✅ | Move to English (23 December) | Every heading fits the menu. 37 of 38 replayed keyboard and mouse checks passed; the other one passed 3 times out of 3 when run again |
 
 ## To check by hand

@@ -8,27 +8,33 @@ pub fn to_minutes(days: u32, hours: u32, minutes: u32) -> u32 {
 }
 
 /// The whole duration, unlike `label`, which drops the minutes beyond a day.
-pub fn exact_label(minutes: u32) -> str {
+pub fn exact_label(minutes: u32, l: Language) -> str {
     let days = minutes / 1440
     let rest = minutes % 1440
-    let time = if rest == 0 { "" } else { label(std.time.Duration { ns: rest.to_i64() * MINUTE_NS }) }
-    if days == 0 { time } else if rest == 0 { "${days}d" } else { "${days}d $time" }
+    let time = if rest == 0 { "" } else { label(std.time.Duration { ns: rest.to_i64() * MINUTE_NS }, l) }
+    if days == 0 { time } else if rest == 0 { days_label(days.to_i64(), l) } else { "${days_label(days.to_i64(), l)} $time" }
 }
 
 /// Rounds up, so a session just started shows the full duration it was given.
-pub fn label(remaining: std.time.Duration) -> str {
+pub fn label(remaining: std.time.Duration, l: Language) -> str {
     let total = minutes_left(remaining)
     let days = total / 1440
     let hours = total % 1440 / 60
     let minutes = total % 60
     if days > 0 {
-        if hours > 0 { "${days}d ${hours}h" } else { "${days}d" }
+        if hours > 0 { "${days_label(days, l)} ${hours_label(hours, l)}" } else { days_label(days, l) }
     } else if hours > 0 {
-        if minutes == 0 { "${hours}h" } else if minutes < 10 { "${hours}h 0${minutes}m" } else { "${hours}h ${minutes}m" }
+        if minutes == 0 { return hours_label(hours, l) }
+        let padded = if minutes < 10 { "0$minutes" } else { "$minutes" }
+        match l { .English => "${hours}h ${padded}m", .French => "$hours h $padded" }
     } else {
-        "${minutes}m"
+        match l { .English => "${minutes}m", .French => "$minutes min" }
     }
 }
+
+priv fn days_label(n: i64, l: Language) -> str { match l { .English => "${n}d", .French => "$n j" } }
+
+priv fn hours_label(n: i64, l: Language) -> str { match l { .English => "${n}h", .French => "$n h" } }
 
 priv fn minutes_left(remaining: std.time.Duration) -> i64 {
     if remaining.ns <= 0 { 0 } else { (remaining.ns - 1) / MINUTE_NS + 1 }

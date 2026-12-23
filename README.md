@@ -8,6 +8,7 @@ Keeps your Mac awake for as long as you choose, from the menu bar. Written in [B
 - Time left shown in the menu bar. Add time or stop early.
 - The screen can turn off during a session, or stay on.
 - Stops by itself when the battery drops to 10%.
+- In French when macOS is in French, in English otherwise.
 
 awaken does not keep the Mac awake with the lid closed.
 
@@ -37,7 +38,7 @@ You need a Mac with Apple Silicon and macOS 15 or newer. The app does not run on
    open ~/Applications/awaken.app
    ```
 
-An eye appears in the menu bar. To have it back every time you log in, tick "Open at login" in the menu.
+An eye appears in the menu bar. To have it back every time you log in, tick "Open at login" ("Lancer au démarrage") in the menu.
 
 To update, run `git pull`, then `./build-app.sh --install` and `open` again. Installing closes the running app, which ends its session.
 
@@ -76,10 +77,11 @@ blood test
 
 | Files | Role |
 |---|---|
-| `session`, `duration`, `typing` | The rules: durations, typing, low battery, menu texts |
+| `session`, `duration`, `typing` | The rules: durations, typing, low battery |
+| `texts` | Everything the app shows, in English and in French |
 | `app`, `config` | The main loop and the saved setting |
 | `services` | What the app asks of the system |
-| `menu_bar`, `power`, `battery`, `login` | How macOS answers |
+| `menu_bar`, `power`, `battery`, `login`, `language` | How macOS answers |
 | `macos` | The macOS functions called from Blood |
 
 Declare any new macOS call in `macos.blood` and in the `symbols` list of `package.blood`.

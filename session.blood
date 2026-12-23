@@ -117,58 +117,33 @@ pub fn next_wake(s: State, now: std.time.Timestamp) -> Option<std.time.Duration>
     .Some(std.time.Duration { ns: if partial == 0 { MINUTE_NS } else { partial } })
 }
 
-pub fn title(s: State, now: std.time.Timestamp) -> str {
-    if s.until is .Some(end) { label(std.time.between(now, end)) } else { "" }
+pub fn title(s: State, now: std.time.Timestamp, l: Language) -> str {
+    if s.until is .Some(end) { label(std.time.between(now, end), l) } else { "" }
 }
 
 /// The zones are the local offsets in seconds east of UTC, now and when the session ends: they
 /// differ around a clock change.
-pub fn menu_view(s: State, now: std.time.Timestamp, zone: i64, end_zone: i64) -> MenuView {
+pub fn menu_view(s: State, now: std.time.Timestamp, zone: i64, end_zone: i64, l: Language) -> MenuView {
+    let t = texts(l)
     MenuView {
-        until: if s.until is .Some(end) { .Some(end_label(end, end_zone, now, zone)) } else { .None }
+        until: if s.until is .Some(end) { .Some(end_label(end, end_zone, now, zone, l)) } else { .None }
         keep_screen: s.keep_screen
         notice: if s.battery_low && s.battery_stopped {
-            .Some("Stopped by battery: plug in")
+            .Some(t.stopped_plug_in)
         } else if s.battery_refused {
-            .Some("Not started: plug in, then retry")
+            .Some(t.refused)
         } else if s.battery_stopped {
-            .Some("Stopped by battery: start again")
+            .Some(t.stopped_start_again)
         } else if s.battery_low {
-            .Some("Low battery: plug in to start")
+            .Some(t.battery_low)
         } else { .None }
         can_start: !s.battery_low
     }
 }
 
-priv fn end_label(end: std.time.Timestamp, end_zone: i64, now: std.time.Timestamp, zone: i64) -> str {
+priv fn end_label(end: std.time.Timestamp, end_zone: i64, now: std.time.Timestamp, zone: i64, l: Language) -> str {
     let e = std.time.at_offset(end, end_zone)
-    let days = std.time.days_from_civil(e.date) - std.time.days_from_civil(std.time.at_offset(now, zone).date)
-    let at = "${two_digits(e.time.hour.to_u64())}:${two_digits(e.time.minute.to_u64())}"
-    if days == 0 {
-        "Awake until $at"
-    } else if days == 1 {
-        "Awake until tomorrow $at"
-    } else if days < 7 {
-        "Awake until ${weekday_name(std.time.weekday(e.date))} $at"
-    } else {
-        "Awake until ${e.date.day.to_u64()} ${MONTHS[e.date.month.to_u64() - 1]} $at"
-    }
-}
-
-const MONTHS: [str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-
-priv fn two_digits(n: u64) -> str { if n < 10 { "0$n" } else { "$n" } }
-
-priv fn weekday_name(d: std.time.Weekday) -> str {
-    match d {
-        .Mon => "Monday"
-        .Tue => "Tuesday"
-        .Wed => "Wednesday"
-        .Thu => "Thursday"
-        .Fri => "Friday"
-        .Sat => "Saturday"
-        .Sun => "Sunday"
-    }
+    end_text(e, std.time.days_from_civil(e.date) - std.time.days_from_civil(std.time.at_offset(now, zone).date), l)
 }
 
 priv fn seconds_until(end: std.time.Timestamp, now: std.time.Timestamp) -> u64 {
