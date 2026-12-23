@@ -78,7 +78,7 @@ priv fn letters_come_first(parts: Vec<str>, end: u64) -> bool {
 }
 
 /// Where the cursor goes once a number has received its letter.
-priv fn after(letter: str) -> i64 { if unit_of(letter) == DAYS { HOURS } else { MINUTES } }
+pub fn after(letter: str) -> i64 { if unit_of(letter) == DAYS { HOURS } else { MINUTES } }
 
 priv fn put(mut r: Reading, field: i64, text: str) {
     if field == DAYS { r.days = text.clone() } else if field == HOURS { r.hours = text.clone() } else { r.minutes = text.clone() }

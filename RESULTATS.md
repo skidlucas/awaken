@@ -28,7 +28,7 @@ Ces essais portent sur des variantes de test construites hors du projet, avec le
 | ✅ | CPU sur 10 minutes de session | 0,03 % en moyenne (objectif : moins de 0,1 %). Insomnia 0.1.0 au même moment : 41 %, défaut corrigé par son auteur en 0.2.0 |
 | ✅ | Mémoire pendant cette mesure | 78 Mo, contre 249 Mo pour Insomnia |
 | ✅ | Mémoire, environ 10 600 redessins | Stable à 83 Mo |
-| ✅ | Logique et boucle | 33 tests (`blood test`) |
+| ✅ | Logique et boucle | 34 tests (`blood test`) |
 
 ## À vérifier à la main
 
@@ -47,7 +47,7 @@ Ces essais portent sur des variantes de test construites hors du projet, avec le
 - **`MenuBar.render` est coupé en `set_title` et `set_menu`**, et `view` en `title` et `menu_view`, pour ne pas refaire le menu chaque minute.
 - **Pas de contrôle du fil principal au démarrage** : l'essai a montré que Blood y démarre toujours.
 - **Au-delà de 30 jours au total**, un ajout est ramené à 30 jours. Le bouton l'annonce pendant la saisie, et un bip signale un ajout raccourci.
-- **Batterie à 10 % ou moins :** la session s'arrête, ou la demande est refusée, avec un bip. L'œil porte un triangle d'alerte et le menu dit de brancher le Mac puis de relancer : la session ne reprend pas seule. macOS prévient l'app quand la batterie change ; à défaut, l'alerte s'efface dans la minute qui suit le branchement.
+- **Batterie à 10 % ou moins :** la session s'arrête avec un bip, l'œil porte un triangle d'alerte et les départs sont désactivés dans le menu. La session ne reprend pas seule : une fois le Mac branché, l'alerte reste jusqu'à ce que tu aies ouvert le menu, qui dit « Arrêté par la batterie : relance ». macOS prévient l'app quand la batterie change ; à défaut, elle la relit chaque minute tant qu'elle est faible.
 
 ## Pièges de Blood 0.0.19
 
@@ -67,4 +67,4 @@ Le menu s'ouvre sur les heures. Tout ce qui est tapé est lu comme une suite, da
 | `3h`, `3h30`, `30m`, `2j4h`, `2d4` | 3 h, 3 h 30, 30 min, 2 j 4 h, 2 j 4 h |
 | `3m30` | 3 h 30 : le premier nombre est en heures, la lettre va avec le nombre qui la suit |
 
-Le bouton répète la durée comprise. Après un clic, Tab ou un effacement, une lettre ne fait plus que changer de champ. Une durée tapée l'emporte sur la ligne survolée par la souris, mais Entrée lance la ligne choisie aux flèches. La durée reste alors dans les champs, ce qui permet de cocher une option au clavier ; taper autre chose repart de zéro.
+Le bouton répète la durée comprise. Pour corriger une durée déjà affichée, retaper `2h30` remplace les heures puis les minutes, et `4` seul ne change que les heures. Une durée tapée l'emporte sur la ligne survolée par la souris, mais Entrée lance la ligne choisie aux flèches. La durée reste alors dans les champs, ce qui permet de cocher une option au clavier ; taper autre chose repart de zéro.

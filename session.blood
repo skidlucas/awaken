@@ -7,8 +7,9 @@ pub const LOW_BATTERY: u32 = 10
 pub struct State {
     until: Option<std.time.Timestamp> = .None
     keep_screen: bool = false
-    /// The last session was ended or refused by the battery, which the menu must explain.
+    /// The battery ended the last session. Stays true until the user has seen it on a charged Mac.
     battery_stopped: bool = false
+    battery_refused: bool = false
     battery_low: bool = false
 }
 
@@ -23,6 +24,7 @@ pub enum Event {
     ToggleScreen,
     ToggleLogin,
     Tick,
+    MenuClosed,
     Quit,
 }
 
@@ -45,14 +47,17 @@ pub struct MenuView {
     until: Option<str>
     keep_screen: bool
     notice: Option<str>
+    can_start: bool
 }
+
+pub fn State.warns(s: State) -> bool { s.battery_stopped || s.battery_refused }
 
 pub fn Battery.is_low(b: Battery) -> bool { b.on_battery && b.percent <= LOW_BATTERY }
 
 pub fn step(mut s: State, ev: Event, now: std.time.Timestamp, battery: Battery) -> Vec<Action> {
     let actions: Vec<Action> = []
     s.battery_low = battery.is_low()
-    if !s.battery_low { s.battery_stopped = false }
+    if !s.battery_low { s.battery_refused = false }
     if s.until is .Some(end) {
         if end.ns <= now.ns || battery.is_low() {
             s.battery_stopped = end.ns > now.ns
@@ -63,8 +68,9 @@ pub fn step(mut s: State, ev: Event, now: std.time.Timestamp, battery: Battery) 
     }
     match ev {
         .Add { minutes } => {
-            s.battery_stopped = battery.is_low()
-            if s.battery_stopped { actions.push(.Beep) } else {
+            s.battery_refused = battery.is_low()
+            if s.battery_refused { actions.push(.Beep) } else {
+                s.battery_stopped = false
                 let running = s.until is .Some(_)
                 let from = if s.until is .Some(end) { end.ns } else { now.ns }
                 let latest = now.ns + MAX_MINUTES.to_i64() * MINUTE_NS
@@ -87,6 +93,7 @@ pub fn step(mut s: State, ev: Event, now: std.time.Timestamp, battery: Battery) 
         }
         .ToggleLogin => { actions.push(.ToggleLogin) }
         .Tick => {}
+        .MenuClosed => { if !s.battery_low { s.battery_stopped = false } }
         .Quit => {
             if s.until is .Some(_) { actions.push(.Release) }
             s.until = .None
@@ -99,8 +106,8 @@ pub fn step(mut s: State, ev: Event, now: std.time.Timestamp, battery: Battery) 
 /// How long the app may sleep before something shown may change. `None` when nothing will.
 pub fn next_wake(s: State, now: std.time.Timestamp) -> Option<std.time.Duration> {
     let .Some(end) = s.until else {
-        // The battery warning goes away once the Mac is charging.
-        return if s.battery_stopped { .Some(std.time.Duration { ns: MINUTE_NS }) } else { .None }
+        // Nothing can start on a low battery, so its end must be seen even if macOS does not tell.
+        return if s.battery_low { .Some(std.time.Duration { ns: MINUTE_NS }) } else { .None }
     }
     let left = end.ns - now.ns
     if left <= 0 { return .Some(std.time.Duration { ns: 0 }) }
@@ -117,11 +124,14 @@ pub fn menu_view(s: State, now: std.time.Timestamp, zone: i64) -> MenuView {
     MenuView {
         until: if s.until is .Some(end) { .Some(end_label(end, now, zone)) } else { .None }
         keep_screen: s.keep_screen
-        notice: if s.battery_stopped {
+        notice: if s.battery_low && s.warns() {
             .Some("Batterie : branche, puis relance")
+        } else if s.battery_stopped {
+            .Some("Arrêté par la batterie : relance")
         } else if s.battery_low {
             .Some("Batterie faible : branche le Mac")
         } else { .None }
+        can_start: !s.battery_low
     }
 }
 

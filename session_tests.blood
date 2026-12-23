@@ -69,24 +69,38 @@ test "a low battery is announced before a session is asked for" {
     let s = State {}
     assert step(mut s, .Tick, at(0), LOW).len() == 0
     assert menu_view(s, at(0), 0).notice == .Some("Batterie faible : branche le Mac")
-    assert !s.battery_stopped
+    assert !s.warns()
 }
 
-test "the battery warning goes away once the Mac is charging" {
+test "a refusal is forgotten once the Mac is charging" {
     let s = State {}
     let _ = step(mut s, .Add { minutes: 30 }, at(0), LOW)
     assert next_wake(s, at(0)) == .Some(std.time.Duration { ns: MINUTE_NS })
-    let _ = step(mut s, .Tick, at(1), LOW)
-    assert s.battery_stopped
-    let _ = step(mut s, .Tick, at(2), PLUGGED)
-    assert !s.battery_stopped
-    assert next_wake(s, at(2)) == .None
+    assert s.warns()
+    let _ = step(mut s, .Tick, at(1), PLUGGED)
+    assert !s.warns()
+    assert next_wake(s, at(1)) == .None
+}
+
+test "a session ended by the battery is told until it is seen on a charged Mac" {
+    let s = started(60)
+    let _ = step(mut s, .Tick, at(2), LOW)
+    let _ = step(mut s, .MenuClosed, at(3), LOW)
+    assert s.warns()
+    let _ = step(mut s, .Tick, at(4), PLUGGED)
+    assert s.warns()
+    assert menu_view(s, at(4), 0).notice == .Some("Arrêté par la batterie : relance")
+    assert menu_view(s, at(4), 0).can_start
+    assert next_wake(s, at(4)) == .None
+    let _ = step(mut s, .MenuClosed, at(5), PLUGGED)
+    assert menu_view(s, at(5), 0).notice == .None
+    assert !s.warns()
 }
 
 test "a session that ended on time is not blamed on the battery" {
     let s = started(30)
     let _ = step(mut s, .Tick, at(30), LOW)
-    assert !s.battery_stopped
+    assert !s.warns()
 }
 
 test "stop releases once" {

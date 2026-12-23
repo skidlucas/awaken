@@ -8,7 +8,7 @@ pub fn run(dir: str) needs { MenuBar, Power, BatteryHost, LoginItem, std.sys.Clo
     let shown_menu: Option<MenuView> = .None
     while true {
         let now = std.sys.Clock.wall()
-        let t = (title(s, now), s.battery_stopped)
+        let t = (title(s, now), s.warns())
         if shown_title != .Some(t.clone()) {
             MenuBar.set_title(t.0, t.1)
             shown_title = .Some(t)

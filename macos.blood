@@ -63,6 +63,7 @@ pub extern service Mac {
     @objc("data1") fn event_data(ev: Obj) -> i64;
     /// Raises on anything but a keyboard event.
     @objc("keyCode") fn key_code(ev: Obj) -> u16;
+    @objc("timestamp") fn event_time(ev: Obj) -> f64;
     @objc("currentEvent") fn current_event(app: Obj) -> Option<Obj>;
     @objc("distantFuture") fn distant_future(cls: Obj) -> Obj;
     @objc("dateWithTimeIntervalSinceNow:") fn date_in(cls: Obj, seconds: f64) -> Obj;

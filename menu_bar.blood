@@ -7,6 +7,8 @@ const ROW_WIDTH: f64 = 270.0
 const TICK_WIDTH: f64 = 14.0
 const ROW_HEIGHT: f64 = 84.0
 
+const READY_MADE: [(str, i64); 4] = [("30 minutes", 30), ("1 heure", 60), ("2 heures", 120), ("4 heures", 240)]
+
 /// Enough for any useful number. Longer sessions than 30 days are shortened to 30 days.
 const MAX_DIGITS: u64 = 3
 
@@ -17,13 +19,18 @@ const PICK_SCREEN: i64 = -3
 const PICK_QUIT: i64 = -4
 const PICK_LOGIN: i64 = -5
 const POWER_CHANGED: i64 = -6
+const MENU_CLOSED: i64 = -7
 
-/// Takes the place of the typed sequence once the arrows have chosen a line.
+/// Takes the place of the typed sequence once the arrows have chosen a line, with the time of the key.
 const LINE_CHOSEN: str = "↓"
+/// The same, once that line has been left for the mouse or the fields: Return no longer runs it.
+const LINE_LEFT: str = "↑"
 
-// The two uses of the button, by tag.
+// The uses of the button, by tag.
 const START: i64 = 11
 const ADD: i64 = 12
+/// The battery is too low to start.
+const BLOCKED: i64 = 13
 
 const EVENT_KEY_DOWN: u64 = 10
 const EVENT_KEY_UP: u64 = 11
@@ -176,7 +183,7 @@ priv fn fill_menu(bar: Bar, m: MenuView) needs { Mac } {
         append(bar, item)
         add_separator(bar)
     }
-    Mac.set_tag(bar.row_button, if running { ADD } else { START })
+    Mac.set_tag(bar.row_button, if running { ADD } else if m.can_start { START } else { BLOCKED })
     show_typed(bar.row)
     Mac.add_item(bar.menu, bar.row_item)
     add_separator(bar)
@@ -185,10 +192,11 @@ priv fn fill_menu(bar: Bar, m: MenuView) needs { Mac } {
         Mac.set_key(stop, ns(c"s"))
         append(bar, stop)
     } else {
-        append(bar, new_item("30 minutes", bar.target, 30))
-        append(bar, new_item("1 heure", bar.target, 60))
-        append(bar, new_item("2 heures", bar.target, 120))
-        append(bar, new_item("4 heures", bar.target, 240))
+        for choice in READY_MADE {
+            let item = new_item(choice.0, bar.target, choice.1)
+            Mac.set_enabled(item, m.can_start)
+            append(bar, item)
+        }
     }
     add_separator(bar)
     let screen = new_item("Garder l’écran allumé", bar.target, PICK_SCREEN)
@@ -241,6 +249,7 @@ priv fn picked(bar: Bar, tag: i64) -> Option<Event> needs { Mac } {
     if tag == PICK_LOGIN { return .Some(.ToggleLogin) }
     if tag == PICK_QUIT { return .Some(.Quit) }
     if tag == POWER_CHANGED { return .Some(.Tick) }
+    if tag == MENU_CLOSED { return .Some(.MenuClosed) }
     .None
 }
 
@@ -284,6 +293,7 @@ priv fn post_pick(tag: i64) needs { Mac } {
 /// line, which may only be the one under the mouse. A typed duration wins over that line.
 @c_fn("awaken_menu_ended") pub fn menu_ended(_this: Obj, _cmd: Sel, notification: Obj) {
     provide { Mac } {
+        post_pick(MENU_CLOSED)
         if !closed_by_return() { return }
         let .Some(menu) = Mac.notification_object(notification) else { return }
         let minutes = minutes_in_menu(menu)
@@ -307,27 +317,29 @@ priv fn key_of(ev: Obj) -> u16 needs { Mac } {
 /// even with a duration typed. The duration stays, for the options, until something else is typed.
 @c_fn("awaken_highlight") pub fn highlight(_this: Obj, _cmd: Sel, menu: Obj, item: Option<Obj>) {
     provide { Mac } {
-        let .Some(line) = item else { return }
-        if Mac.tag(line) == PICK_ROW { return }
+        let on_line = if item is .Some(line) { Mac.tag(line) != PICK_ROW } else { false }
         let .Some(ev) = Mac.current_event(Mac.app(Mac.app_cls())) else { return }
+        let .Some(row) = row_in_menu(menu) else { return }
         let key = key_of(ev)
-        if row_in_menu(menu) is .Some(row) {
-            if key == KEY_DOWN || key == KEY_UP {
-                Mac.set_identifier(row, .Some(ns_text(LINE_CHOSEN)))
-                focus(row, HOURS)
-            } else if line_chosen(menu) {
-                Mac.set_identifier(row, .Some(ns(c"")))
-            }
+        let arrow = key == KEY_DOWN || key == KEY_UP
+        let mark = "$LINE_CHOSEN${Mac.event_time(ev)}"
+        if arrow && on_line {
+            Mac.set_identifier(row, .Some(ns_text(mark)))
+            focus(row, HOURS)
+        } else if line_chosen(menu) && (on_line || arrow && !has_mark(row, mark)) {
+            // The mouse took over, or the arrows came back to the fields. macOS also announces the
+            // fields right after each line, during the same keystroke: that one does not count.
+            Mac.set_identifier(row, .Some(ns_text(LINE_LEFT)))
         }
     }
 }
 
 priv fn line_chosen(menu: Obj) -> bool needs { Mac } {
-    if row_in_menu(menu) is .Some(row) { is_chosen(row) } else { false }
+    if row_in_menu(menu) is .Some(row) { has_mark(row, LINE_CHOSEN) } else { false }
 }
 
-priv fn is_chosen(row: Obj) -> bool needs { Mac } {
-    if Mac.identifier(row) is .Some(id) { Mac.utf8(id) == .Some(LINE_CHOSEN) } else { false }
+priv fn has_mark(row: Obj, mark: str) -> bool needs { Mac } {
+    if Mac.identifier(row) is .Some(id) { std.text.starts_with(Mac.utf8(id) ?? "", mark) } else { false }
 }
 
 priv fn reopen_with_fields(menu: Obj) needs { Mac } {
@@ -358,9 +370,8 @@ priv fn clear_fields(row: Obj) needs { Mac } {
 
 /// The button repeats the duration as understood, and is off without one.
 priv fn show_typed(row: Obj) needs { Mac } {
-    let adding = Mac.view_with_tag(row, ADD)
-    let .Some(button) = (if adding is .Some(_) { adding } else { Mac.view_with_tag(row, START) }) else { return }
-    let verb = if adding is .Some(_) { "Ajouter" } else { "Démarrer" }
+    let .Some(button) = button_in(row) else { return }
+    let verb = if Mac.tag(button) == ADD { "Ajouter" } else { "Démarrer" }
     let minutes = typed_minutes(row)
     let title = if minutes == 0 {
         verb
@@ -370,7 +381,12 @@ priv fn show_typed(row: Obj) needs { Mac } {
         "$verb ${exact_label(minutes.to_u32())}"
     }
     Mac.set_title(button, ns_text(title))
-    Mac.set_enabled(button, minutes > 0)
+    Mac.set_enabled(button, minutes > 0 && Mac.tag(button) != BLOCKED)
+}
+
+priv fn button_in(row: Obj) -> Option<Obj> needs { Mac } {
+    for tag in START..=BLOCKED { if Mac.view_with_tag(row, tag) is .Some(button) { return .Some(button) } }
+    .None
 }
 
 @c_fn("awaken_field_changed") pub fn field_changed(_this: Obj, _cmd: Sel, notification: Obj) {
@@ -439,7 +455,7 @@ priv fn accepts(field: Obj, editor: Obj, from: u64, replaced: u64, typed: Option
     let .Some(row) = Mac.superview(field) else { return true }
     let text = Mac.utf8(ns_typed) ?? ""
     if text == "" { Mac.set_identifier(row, .None); return true }
-    if is_chosen(row) && !(read_typed(text) is .Refused) {
+    if (has_mark(row, LINE_CHOSEN) || has_mark(row, LINE_LEFT)) && !(read_typed(text) is .Refused) {
         // Typing again after the arrows starts a new duration.
         clear_fields(row)
         Mac.set_identifier(row, .Some(ns(c"")))
@@ -448,10 +464,13 @@ priv fn accepts(field: Obj, editor: Obj, from: u64, replaced: u64, typed: Option
     }
     let current = Mac.utf8(Mac.editor_text(editor)) ?? ""
     let at_end = from + replaced == current.len() && (replaced == 0 || from == 0)
-    let replaces_all = replaced == current.len()
+    let key = read_typed(text)
     let ongoing = if at_end { sequence_in(row, Mac.tag(field)) } else { Option<str>.None }
-    let sequence = if ongoing is .None && replaces_all && only_hours(row, field) { Option<str>.Some("") } else { ongoing }
-    match read_typed(text) {
+    let sequence = if ongoing is .None && at_end && only_hours(row, field) {
+        // A digit replaces what is selected, a letter says what it was.
+        Option<str>.Some(if replaced > 0 && key is .Digits { .. } { "" } else { current.clone() })
+    } else { ongoing }
+    match key {
         .Digits { text: digits } => {
             // Counted again when it comes back translated.
             if digits != text { Mac.insert_text(editor, ns_text(digits), Range { from: NOT_FOUND, len: 0 }); return false }
@@ -464,7 +483,9 @@ priv fn accepts(field: Obj, editor: Obj, from: u64, replaced: u64, typed: Option
                 show_reading(row, "$before$letter", 0)
             } else {
                 Mac.set_identifier(row, .None)
-                focus(row, unit_of(letter))
+                // After a number, a letter ends it: `2h30` typed over 3 h 30 goes on to the minutes.
+                let ends_number = replaced == 0 && from > 0 && unit_of(letter) == Mac.tag(field)
+                focus(row, if ends_number { after(letter) } else { unit_of(letter) })
             }
         }
         .Refused => { Mac.beep() }
@@ -472,7 +493,7 @@ priv fn accepts(field: Obj, editor: Obj, from: u64, replaced: u64, typed: Option
     false
 }
 
-/// The fields then look as they do when the menu opens, so typing must work as it does then.
+/// The fields then look as if a number had just been typed, or nothing, so typing goes on from there.
 priv fn only_hours(row: Obj, field: Obj) -> bool needs { Mac } {
     Mac.tag(field) == HOURS && field_value(row, DAYS) == 0 && field_value(row, MINUTES) == 0
 }
