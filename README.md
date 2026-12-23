@@ -1,34 +1,34 @@
 # awaken
 
-Garde le Mac éveillé pendant une durée choisie, depuis la barre de menus. Écrit en [Blood](https://blood-lang.org).
+Keeps your Mac awake for as long as you choose, from the menu bar. Written in [Blood](https://blood-lang.org).
 
-<img src="menu.png" alt="Le menu sans session, puis pendant une session" width="324">
+<img src="menu.png" alt="The menu without a session, then during one" width="324">
 
-- Durées toutes prêtes, ou durée libre en jours, heures et minutes.
-- Temps restant affiché dans la barre de menus. On peut ajouter du temps ou arrêter avant la fin.
-- L'écran peut s'éteindre pendant la session, ou rester allumé.
-- Arrêt automatique quand la batterie descend à 10 %.
+- Ready-made durations, or your own in days, hours and minutes.
+- Time left shown in the menu bar. Add time or stop early.
+- The screen can turn off during a session, or stay on.
+- Stops by itself when the battery drops to 10%.
 
-awaken n'empêche pas la mise en veille quand on ferme le capot.
+awaken does not keep the Mac awake with the lid closed.
 
-## Installer
+## Install
 
-Il faut un Mac Apple Silicon sous macOS 15 ou plus récent. L'app ne marche pas sur Windows ni sur Linux.
+You need a Mac with Apple Silicon and macOS 15 or newer. The app does not run on Windows or Linux.
 
-1. Installer les outils d'Apple, s'ils manquent :
+1. Install Apple's command line tools, if they are missing:
 
    ```sh
    xcode-select --install
    ```
 
-2. Installer Blood 0.0.19 :
+2. Install Blood 0.0.19:
 
    ```sh
    curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh
    sh install.sh --version 0.0.19
    ```
 
-3. Récupérer le projet, puis construire et installer l'app :
+3. Get the project, then build and install the app:
 
    ```sh
    gh repo clone skidlucas/awaken
@@ -37,51 +37,51 @@ Il faut un Mac Apple Silicon sous macOS 15 ou plus récent. L'app ne marche pas 
    open ~/Applications/awaken.app
    ```
 
-Un œil apparaît dans la barre de menus. Pour qu'il revienne à chaque ouverture de session, cocher « Lancer au démarrage » dans le menu.
+An eye appears in the menu bar. To have it back every time you log in, tick "Open at login" in the menu.
 
-Pour mettre à jour, faire `git pull` puis relancer `./build-app.sh --install` et `open`. L'installation ferme l'app en cours, donc arrête la session.
+To update, run `git pull`, then `./build-app.sh --install` and `open` again. Installing closes the running app, which ends its session.
 
-La version de Blood est figée dans `package.blood`, parce que le langage change encore sans garder la compatibilité.
+`package.blood` pins the Blood version, because the language still changes without backward compatibility.
 
-## Utiliser
+## Use
 
-Le menu s'ouvre sur le champ des heures : taper une durée, puis Entrée.
+The menu opens on the hours field: type a duration, then press Return.
 
-| Taper | Donne |
+| Type | Get |
 |---|---|
-| `3` | 3 h |
-| `d3` ou `j3` | 3 jours |
-| `m30` | 30 min |
-| `3h30` | 3 h 30 |
-| `d3h4m30` | 3 j 4 h 30 |
+| `3` | 3 hours |
+| `d3` | 3 days |
+| `m30` | 30 minutes |
+| `3h30` | 3 hours 30 |
+| `d3h4m30` | 3 days 4 hours 30 |
 
-Une session dure 30 jours au maximum. Menu ouvert, `⌘S` l'arrête et `⌘Q` quitte l'app.
+`j` works like `d`, and the top row of an AZERTY keyboard types digits without Shift. A session lasts 30 days at most. With the menu open, `⌘S` stops the session and `⌘Q` quits the app.
 
-## Désinstaller
+## Uninstall
 
-Décocher « Lancer au démarrage », quitter l'app, puis :
+Untick "Open at login", quit the app, then:
 
 ```sh
 rm -rf ~/Applications/awaken.app ~/Library/Application\ Support/awaken
 ```
 
-## Développer
+## Develop
 
 ```sh
 export PATH="$HOME/.blood/bin:$PATH"
 blood check
 blood test
-./build-app.sh    # construit build/awaken.app sans l'installer
+./build-app.sh    # builds build/awaken.app without installing it
 ```
 
-| Fichiers | Rôle |
+| Files | Role |
 |---|---|
-| `session`, `duration`, `typing` | Les règles : durées, saisie, batterie faible, textes du menu |
-| `app`, `config` | La boucle principale et le réglage enregistré |
-| `services` | Ce que l'app demande au système |
-| `menu_bar`, `power`, `battery`, `login` | Les réponses de macOS à ces demandes |
-| `macos` | Les fonctions de macOS appelées depuis Blood |
+| `session`, `duration`, `typing` | The rules: durations, typing, low battery, menu texts |
+| `app`, `config` | The main loop and the saved setting |
+| `services` | What the app asks of the system |
+| `menu_bar`, `power`, `battery`, `login` | How macOS answers |
+| `macos` | The macOS functions called from Blood |
 
-Un nouvel appel à macOS se déclare dans `macos.blood` et dans la liste `symbols` de `package.blood`.
+Declare any new macOS call in `macos.blood` and in the `symbols` list of `package.blood`.
 
-Pour aller plus loin : [PLAN.md](PLAN.md) explique les choix de départ, [RESULTATS.md](RESULTATS.md) liste ce qui a été vérifié et ce qui reste à l'être.
+[PLAN.md](PLAN.md) explains the original choices. [RESULTS.md](RESULTS.md) lists what has been checked and what has not.

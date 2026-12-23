@@ -61,8 +61,8 @@ test "a session is held, extended in place, then released" {
     provide { std.sys.MemFs } {
         assert play([Event.Add { minutes: 30 }, Event.Add { minutes: 60 }, Event.Stop], false) == [
             "title []", "menu idle false",
-            "hold 1 1800 false", "title [30 min]", "menu session false",
-            "extend 1 5400", "title [1 h 30]", "menu session false",
+            "hold 1 1800 false", "title [30m]", "menu session false",
+            "extend 1 5400", "title [1h 30m]", "menu session false",
             "release 1", "title []", "menu idle false",
         ]
     }
@@ -72,7 +72,7 @@ test "the screen option asks for the new hold before dropping the old one, and s
     provide { std.sys.MemFs } {
         assert play([Event.Add { minutes: 30 }, Event.ToggleScreen], false) == [
             "title []", "menu idle false",
-            "hold 1 1800 false", "title [30 min]", "menu session false",
+            "hold 1 1800 false", "title [30m]", "menu session false",
             "hold 2 1800 true", "release 1", "menu session true",
             "release 2",
         ]

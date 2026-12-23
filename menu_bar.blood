@@ -7,7 +7,7 @@ const ROW_WIDTH: f64 = 270.0
 const TICK_WIDTH: f64 = 14.0
 const ROW_HEIGHT: f64 = 84.0
 
-const READY_MADE: [(str, i64); 4] = [("30 minutes", 30), ("1 heure", 60), ("2 heures", 120), ("4 heures", 240)]
+const READY_MADE: [(str, i64); 4] = [("30 minutes", 30), ("1 hour", 60), ("2 hours", 120), ("4 hours", 240)]
 
 /// Enough for any useful number. Longer sessions than 30 days are shortened to 30 days.
 const MAX_DIGITS: u64 = 3
@@ -64,7 +64,7 @@ pub layer MenuBar.Mac: MenuBar needs { Mac } {
         let pool = Mac.pool_push()
         defer Mac.pool_pop(pool)
         let icon = ns(if warn { c"eye.trianglebadge.exclamationmark" } else if title == "" { c"eye" } else { c"eye.fill" })
-        let spoken = ns(if warn { c"awaken, alerte batterie" } else { c"awaken" })
+        let spoken = ns(if warn { c"awaken, battery alert" } else { c"awaken" })
         if Mac.symbol(Mac.image_cls(), icon, spoken) is .Some(image) { Mac.set_image(bar.button, image) }
         Mac.set_title(bar.button, ns_text(title))
     }
@@ -136,8 +136,8 @@ priv fn open_row(target: Obj) -> (Obj, Obj) needs { Mac } {
     let _ = Mac.add_action(field_cls, Mac.sel(c"mouseDown:"), Mac.field_clicked_cb(), c"v@:@")
     let _ = Mac.add_filter(field_cls, Mac.sel(c"textView:shouldChangeTextInRange:replacementString:"), Mac.field_typed_cb(), c"B@:@{_NSRange=QQ}@")
     Mac.register_pair(field_cls)
-    let days = add_field(row, field_cls, target, DAYS, 16.0, c"jours")
-    let hours = add_field(row, field_cls, target, HOURS, 99.0, c"heures")
+    let days = add_field(row, field_cls, target, DAYS, 16.0, c"days")
+    let hours = add_field(row, field_cls, target, HOURS, 99.0, c"hours")
     let minutes = add_field(row, field_cls, target, MINUTES, 182.0, c"minutes")
     Mac.set_next_key_view(days, hours)
     Mac.set_next_key_view(hours, minutes)
@@ -192,7 +192,7 @@ priv fn fill_menu(bar: Bar, m: MenuView) needs { Mac } {
     Mac.add_item(bar.menu, bar.row_item)
     add_separator(bar)
     if running {
-        let stop = new_item("Arrêter maintenant", bar.target, PICK_STOP)
+        let stop = new_item("Stop now", bar.target, PICK_STOP)
         Mac.set_key(stop, ns(c"s"))
         append(bar, stop)
     } else {
@@ -203,12 +203,12 @@ priv fn fill_menu(bar: Bar, m: MenuView) needs { Mac } {
         }
     }
     add_separator(bar)
-    let screen = new_item("Garder l’écran allumé", bar.target, PICK_SCREEN)
+    let screen = new_item("Keep screen on", bar.target, PICK_SCREEN)
     Mac.set_state(screen, if m.keep_screen { 1 } else { 0 })
     append(bar, screen)
-    append(bar, new_item("Lancer au démarrage", bar.target, PICK_LOGIN))
+    append(bar, new_item("Open at login", bar.target, PICK_LOGIN))
     add_separator(bar)
-    let quit = new_item("Quitter", bar.target, PICK_QUIT)
+    let quit = new_item("Quit", bar.target, PICK_QUIT)
     Mac.set_key(quit, ns(c"q"))
     append(bar, quit)
 }
@@ -390,12 +390,12 @@ priv fn clear_fields(row: Obj) needs { Mac } {
 /// The button repeats the duration as understood, and is off without one.
 priv fn show_typed(row: Obj) needs { Mac } {
     let .Some(button) = button_in(row) else { return }
-    let verb = if Mac.tag(button) == ADD { "Ajouter" } else { "Démarrer" }
+    let verb = if Mac.tag(button) == ADD { "Add" } else { "Start" }
     let minutes = typed_minutes(row)
     let title = if minutes == 0 {
         verb
     } else if minutes == MAX_MINUTES.to_i64() {
-        "$verb 30 j (maximum)"
+        "$verb 30d (maximum)"
     } else {
         "$verb ${exact_label(minutes.to_u32())}"
     }

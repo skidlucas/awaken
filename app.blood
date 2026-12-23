@@ -25,10 +25,10 @@ pub fn run(dir: str) needs { MenuBar, Power, BatteryHost, LoginItem, std.sys.Clo
             match action {
                 .Exit => { return }
                 .SaveConfig => {
-                    try { Config.save(Config { keep_screen: s.keep_screen }, dir)? } catch { std.sys.IoError { .. } => log("réglages non enregistrés") }
+                    try { Config.save(Config { keep_screen: s.keep_screen }, dir)? } catch { std.sys.IoError { .. } => log("settings not saved") }
                 }
                 .ToggleLogin => {
-                    try { LoginItem.toggle()? } catch { LoginError { status } => { log("lancement au démarrage inchangé ($status)"); MenuBar.beep() } }
+                    try { LoginItem.toggle()? } catch { LoginError { status } => { log("open at login unchanged ($status)"); MenuBar.beep() } }
                 }
                 .Beep => { MenuBar.beep() }
                 .Release => { release(mut held) }
@@ -48,7 +48,7 @@ pub fn run(dir: str) needs { MenuBar, Power, BatteryHost, LoginItem, std.sys.Clo
 /// When macOS refuses, the session ends: the menu must not promise an awake Mac.
 priv fn replace_hold(mut held: Option<Hold>, mut s: State, seconds: u64, keep_screen: bool) needs { Power, MenuBar, std.sys.Stdio } {
     let next: Option<Hold> = try { .Some(Power.hold(seconds, keep_screen)?) } catch {
-        PowerError { code } => { log("éveil refusé par macOS ($code)"); MenuBar.beep(); .None }
+        PowerError { code } => { log("macOS refused to stay awake ($code)"); MenuBar.beep(); .None }
     }
     release(mut held)
     held = next
@@ -57,7 +57,7 @@ priv fn replace_hold(mut held: Option<Hold>, mut s: State, seconds: u64, keep_sc
 
 priv fn release(mut held: Option<Hold>) needs { Power, std.sys.Stdio } {
     if held is .Some(h) {
-        try { Power.release(h)? } catch { PowerError { code } => log("éveil non libéré ($code)") }
+        try { Power.release(h)? } catch { PowerError { code } => log("awake request not released ($code)") }
     }
     held = .None
 }

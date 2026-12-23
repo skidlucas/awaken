@@ -16,24 +16,24 @@ test "more than 30 days becomes 30 days" {
 }
 
 test "labels" {
-    assert label_of(0) == "0 min"
-    assert label_of(45) == "45 min"
-    assert label_of(60) == "1 h"
-    assert label_of(65) == "1 h 05"
-    assert label_of(200) == "3 h 20"
-    assert label_of(1440) == "1 j"
-    assert label_of(3125) == "2 j 4 h"
+    assert label_of(0) == "0m"
+    assert label_of(45) == "45m"
+    assert label_of(60) == "1h"
+    assert label_of(65) == "1h 05m"
+    assert label_of(200) == "3h 20m"
+    assert label_of(1440) == "1d"
+    assert label_of(3125) == "2d 4h"
 }
 
 test "labels round up to the minute" {
-    assert label(std.time.Duration { ns: 44 * MINUTE_NS + 1 }) == "45 min"
-    assert label(std.time.Duration { ns: 1 }) == "1 min"
+    assert label(std.time.Duration { ns: 44 * MINUTE_NS + 1 }) == "45m"
+    assert label(std.time.Duration { ns: 1 }) == "1m"
 }
 
 test "exact labels keep the minutes" {
-    assert exact_label(45) == "45 min"
-    assert exact_label(210) == "3 h 30"
-    assert exact_label(1440) == "1 j"
-    assert exact_label(2 * 1440 + 270) == "2 j 4 h 30"
-    assert exact_label(1440 + 5) == "1 j 5 min"
+    assert exact_label(45) == "45m"
+    assert exact_label(210) == "3h 30m"
+    assert exact_label(1440) == "1d"
+    assert exact_label(2 * 1440 + 270) == "2d 4h 30m"
+    assert exact_label(1440 + 5) == "1d 5m"
 }

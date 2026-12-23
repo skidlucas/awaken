@@ -18,7 +18,7 @@ pub fn read_typed(typed: str) -> Typed {
     if std.text.skip_bytes(digits, 0, |b: u8| { is_digit(b) }) == digits.len() { .Digits { text: digits } } else { .Refused }
 }
 
-/// `j` stands for « jours », as written under the field.
+/// `j` is the French « jour »: it means days, like `d`.
 pub fn unit_of(letter: str) -> i64 { if letter == "h" { HOURS } else if letter == "m" { MINUTES } else { DAYS } }
 
 /// What the fields must show for everything typed since the menu opened.

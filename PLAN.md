@@ -1,130 +1,130 @@
-# awaken : garder le Mac éveillé pendant une durée choisie, 100 % en Blood
+# awaken: keep the Mac awake for a chosen time, 100% in Blood
 
-*Version 4 du plan : toutes les questions sont tranchées.*
+*Version 4 of the plan: every question is settled. Written before the code; [RESULTS.md](RESULTS.md) lists what changed since.*
 
-## Ce qui change depuis la première version
+## What changed since the first version
 
-- **Nom :** awaken, sans majuscule, dans `~/personal/awaken`, dépôt git local.
-- **Tout en Blood,** sans fichier Objective-C. Voir le choix de conception n° 2.
-- **Vrai menu macOS,** à la place du panneau d'Insomnia.
-- **Durée libre :** trois champs, jours, heures et minutes, directement dans le menu (maquette B).
-- **Ajout de temps :** les trois mêmes champs avec un bouton « Ajouter », à la place de « + 30 min » et « + 1 h ».
-- **Validé :** arrêt à 10 % de batterie, lancement à l'ouverture de session plus tard, écran qui s'éteint par défaut.
+- **Name:** awaken, lowercase, in `~/personal/awaken`, a local git repository.
+- **All in Blood,** without any Objective-C file. See design choice 2.
+- **A real macOS menu,** instead of Insomnia's panel.
+- **Free duration:** three fields, days, hours and minutes, right in the menu (mockup B).
+- **Adding time:** the same three fields with an "Add" button, instead of "+ 30 min" and "+ 1 h".
+- **Approved:** stopping at 10% battery, opening at login later, a screen that turns off by default.
 
-## Objectif
+## Goal
 
-Une petite app de barre de menus : on choisit une durée, le Mac ne se met pas en veille, on voit le temps restant, et tout revient à la normale à la fin.
+A small menu bar app: choose a duration, the Mac does not go to sleep, the time left is visible, and everything goes back to normal at the end.
 
-- **Version 1 :** capot ouvert, sans droits admin. C'est l'usage à 90 %.
-- **Version 2 :** capot fermé. Prévue dans la conception, codée seulement une fois la version 1 validée.
+- **Version 1:** lid open, no admin rights. That is 90% of the use.
+- **Version 2:** lid closed. Allowed for in the design, written only once version 1 is approved.
 
-L'intérêt est d'apprendre Blood et d'avoir un outil à soi. Ce n'est pas un gain de CPU : le problème d'Insomnia est déjà corrigé par son auteur (PR 111, publiée avant la 0.2.0).
+The point is to learn Blood and to own the tool. It is not about saving CPU: Insomnia's problem was already fixed by its author (PR 111, released before 0.2.0).
 
-## Ce que fait la version 1
+## What version 1 does
 
-| Garde | Enlève |
+| Keeps | Drops |
 |---|---|
-| Durées toutes prêtes (30 min, 1 h, 2 h, 4 h) et durée libre en jours, heures et minutes | Mettre des apps en pause, couper le son, verrouiller l'écran |
-| Icône et temps restant, mis à jour chaque minute | Partage de connexion de l'iPhone |
-| Ajouter une durée libre, arrêter avant la fin | Relance des agents dans tmux |
-| Laisser l'écran s'éteindre ou non | Règles pour Docker et les navigateurs |
-| Arrêt automatique si la batterie est faible | Les 4 styles d'affichage et les sons |
+| Ready-made durations (30 min, 1 h, 2 h, 4 h) and a free one in days, hours and minutes | Pausing apps, muting the sound, locking the screen |
+| Icon and time left, updated every minute | iPhone hotspot |
+| Adding a free duration, stopping before the end | Restarting agents in tmux |
+| Letting the screen turn off or not | Rules for Docker and browsers |
+| Stopping by itself on a low battery | The 4 display styles and the sounds |
 
-## Le menu
+## The menu
 
 ```
-Sans session                        Pendant une session
+Without a session                   During a session
 ┌──────────────────────────────┐    ┌──────────────────────────────┐
-│ [ 0 ]     [ 0 ]     [ 0 ]    │    │ Éveillé jusqu'à jeudi 18:05  │
-│ jours     heures    minutes  │    │ ──────────────────────────── │
-│ [         Démarrer         ] │    │ [ 0 ]     [ 0 ]     [ 0 ]    │
-│ ──────────────────────────── │    │ jours     heures    minutes  │
-│ 30 minutes                   │    │ [         Ajouter          ] │
-│ 1 heure                      │    │ ──────────────────────────── │
-│ 2 heures                     │    │ Arrêter maintenant           │
-│ 4 heures                     │    │ ──────────────────────────── │
-│ ──────────────────────────── │    │ ✓ Garder l'écran allumé      │
-│ Garder l'écran allumé        │    │ Quitter                   ⌘Q │
-│ Quitter                   ⌘Q │    └──────────────────────────────┘
+│ [ 0 ]     [ 0 ]     [ 0 ]    │    │ Awake until Thursday 18:05   │
+│ days      hours     minutes  │    │ ──────────────────────────── │
+│ [          Start           ] │    │ [ 0 ]     [ 0 ]     [ 0 ]    │
+│ ──────────────────────────── │    │ days      hours     minutes  │
+│ 30 minutes                   │    │ [           Add            ] │
+│ 1 hour                       │    │ ──────────────────────────── │
+│ 2 hours                      │    │ Stop now                     │
+│ 4 hours                      │    │ ──────────────────────────── │
+│ ──────────────────────────── │    │ ✓ Keep screen on             │
+│ Keep screen on               │    │ Quit                      ⌘Q │
+│ Quit                      ⌘Q │    └──────────────────────────────┘
 └──────────────────────────────┘
 ```
 
-Entrée valide les champs. Ils reviennent à 0 à chaque ouverture du menu.
+Return submits the fields. They go back to 0 every time the menu opens.
 
-## Callstack
+## Call stack
 
-`[Blood]` existe déjà, `[à écrire]` est à nous et en Blood, `[macOS]` est une fonction du système appelée directement depuis Blood.
+`[Blood]` already exists, `[to write]` is ours and in Blood, `[macOS]` is a system function called straight from Blood.
 
 ### Version 1
 
 ```
-awaken.main                                             [à écrire]
+awaken.main                                             [to write]
   objc.require_main_thread()                            [Blood, pkg/objc]
-  Config.load()                                         [à écrire]
+  Config.load()                                         [to write]
     std.sys.Fs.read_text(config.json)                   [Blood]
     std.json.decode<Config>                             [Blood]
-  MenuBar.open()                                        [à écrire]
-    NSApplication, sans icône dans le Dock              [macOS]
+  MenuBar.open()                                        [to write]
+    NSApplication, without a Dock icon                  [macOS]
     NSStatusBar.statusItemWithLength                    [macOS]
     objc.allocate_class("AwakenTarget")                 [Blood, pkg/objc]
-      ajoute la méthode pick:, appelée au clic          [à écrire]
-      pick: note le numéro de la ligne ou du bouton cliqué
-    DurationRow.new()                                   [à écrire]
+      adds the pick: method, called on a click          [to write]
+      pick: notes the number of the clicked line or button
+    DurationRow.new()                                   [to write]
       NSMenuItem.setView                                [macOS]
         3 NSTextField + 1 NSButton                      [macOS]
-  boucle
-    session.next_wake(state, now)                       [à écrire, logique pure]
-      aucune session : pas de réveil prévu
-      session : prochaine minute ou heure de fin
-    MenuBar.next_event(next_wake)                       [à écrire]
+  loop
+    session.next_wake(state, now)                       [to write, pure logic]
+      no session: no wake-up planned
+      session: next minute or end time
+    MenuBar.next_event(next_wake)                       [to write]
       NSApplication.nextEventMatchingMask               [macOS]
-        attend un clic ou l'échéance, sans tourner à vide
-      bouton « Démarrer » ou « Ajouter »
-        DurationRow.read()                              [à écrire]
-        duration.to_minutes(jours, heures, minutes)     [à écrire, logique pure]
-        rend Start ou Extend selon la session
+        waits for a click or the deadline, without spinning
+      "Start" or "Add" button
+        DurationRow.read()                              [to write]
+        duration.to_minutes(days, hours, minutes)       [to write, pure logic]
+        returns Start or Extend depending on the session
     std.sys.Clock.wall()                                [Blood]
-    Battery.read()                                      [à écrire]
+    Battery.read()                                      [to write]
       IOPSCopyPowerSourcesInfo                          [macOS]
-    session.step(state, event, now, battery)            [à écrire, logique pure]
-      rend la liste des actions à faire
-    apply(actions)                                      [à écrire]
-      Power.hold(seconds, keep_screen)                  [à écrire]
-        IOPMAssertionCreateWithDescription + échéance   [macOS]
-      Power.extend(hold, seconds)                       [à écrire]
-        IOPMAssertionSetProperty, nouvelle échéance     [macOS]
-      Power.release(hold)                               [à écrire]
+    session.step(state, event, now, battery)            [to write, pure logic]
+      returns the list of actions to take
+    apply(actions)                                      [to write]
+      Power.hold(seconds, keep_screen)                  [to write]
+        IOPMAssertionCreateWithDescription + timeout    [macOS]
+      Power.extend(hold, seconds)                       [to write]
+        IOPMAssertionSetProperty, new timeout           [macOS]
+      Power.release(hold)                               [to write]
         IOPMAssertionRelease                            [macOS]
-      Config.save()                                     [à écrire]
-    MenuBar.render(session.view(state, now))            [à écrire]
-      ne redessine que si le texte ou le menu a changé
+      Config.save()                                     [to write]
+    MenuBar.render(session.view(state, now))            [to write]
+      only redraws when the text or the menu changed
 ```
 
-### Version 2 (capot fermé), pour mémoire
+### Version 2 (lid closed), for the record
 
 ```
 session.step(Start { lid: true })
-  LidPower.hold(until)                                  [à écrire]
-    Journal.write(until, pid)       avant tout changement
+  LidPower.hold(until)                                  [to write]
+    Journal.write(until, pid)       before any change
     sudo -n pmset -a disablesleep 1                     [macOS]
   LidPower.release()
     sudo -n pmset -a disablesleep 0                     [macOS]
     Journal.clear()
 
-launchd, chaque minute
-  awaken-garde                                          [à écrire]
+launchd, every minute
+  awaken-guard                                          [to write]
     Journal.read()
-    échéance passée, app plantée ou batterie faible
+    deadline passed, app crashed or low battery
       sudo -n pmset -a disablesleep 0                   [macOS]
       Journal.clear()
 ```
 
-## Contrats
+## Contracts
 
-Signatures indicatives, à ajuster avec `blood check`.
+Indicative signatures, to be adjusted with `blood check`.
 
 ```blood
-// session.blood : logique pure, testable sans Mac
+// session.blood: pure logic, testable without a Mac
 pub enum Event {
     Start { minutes: u32 },
     Extend { minutes: u32 },
@@ -136,7 +136,7 @@ pub enum Event {
 
 pub enum Action {
     Hold { seconds: u64, keep_screen: bool },
-    ExtendHold { seconds: u64 },      // temps restant total, pas le temps ajouté
+    ExtendHold { seconds: u64 },      // total time left, not the time added
     Release,
     SaveConfig,
     Exit,
@@ -144,13 +144,13 @@ pub enum Action {
 
 pub fn step(mut s: State, ev: Event, now: std.time.Timestamp, battery: Battery) -> Vec<Action>
 pub fn next_wake(s: State, now: std.time.Timestamp) -> Option<std.time.Duration>
-pub fn view(s: State, now: std.time.Timestamp) -> View   // titre, icône, lignes du menu
+pub fn view(s: State, now: std.time.Timestamp) -> View   // title, icon, menu lines
 
-// duration.blood : logique pure
-pub fn to_minutes(days: u32, hours: u32, minutes: u32) -> u32 fails { DurationError }   // refuse 0 et plus de 30 jours
-pub fn label(remaining: std.time.Duration) -> str                      // « 45 min », « 3 h 20 », « 2 j 4 h »
+// duration.blood: pure logic
+pub fn to_minutes(days: u32, hours: u32, minutes: u32) -> u32 fails { DurationError }   // refuses 0 and more than 30 days
+pub fn label(remaining: std.time.Duration) -> str                      // "45m", "3h 20m", "2d 4h"
 
-// Les trois accès au système : une version réelle, une version factice pour les tests
+// The three ways into the system: a real version, and a fake one for the tests
 pub service Power {
     fn hold(seconds: u64, keep_screen: bool) -> Hold fails { PowerError };
     fn extend(h: Hold, seconds: u64) fails { PowerError };
@@ -158,56 +158,56 @@ pub service Power {
 }
 
 pub service BatteryHost {
-    fn read() -> Battery;            // pourcentage, sur batterie ou branché
+    fn read() -> Battery;            // percentage, on battery or plugged in
 }
 
 pub service MenuBar {
     fn open() fails { BarError };
     fn render(v: View);
-    fn next_event(timeout: Option<std.time.Duration>) -> Event; // lit aussi les trois champs
+    fn next_event(timeout: Option<std.time.Duration>) -> Event; // also reads the three fields
 }
 ```
 
-## Choix de conception
+## Design choices
 
-1. **Un menu macOS classique, sans le module graphique de Blood (`pkg/ui`).** Insomnia ouvre un panneau ; ici on aurait un vrai menu, comme le Wi-Fi ou le son. Pas de fenêtre GPU ouverte en permanence, et tout le menu fonctionne au clavier.
-2. **Tout en Blood, sans fichier Objective-C.** La première version du plan l'écartait à tort. Blood sait appeler une méthode macOS avec une simple déclaration (`@objc("setTitle:") fn set_title(...)`), et `pkg/objc` sait créer la classe qui reçoit les clics. La veille et la batterie passent par des fonctions C ordinaires. Et le but est d'apprendre Blood.
-   - **Le prix :** Blood ne vérifie pas que nos déclarations correspondent aux vraies méthodes de macOS. Une erreur de type fait planter l'app au lieu d'être signalée à la compilation. On garde donc toutes ces déclarations dans un seul fichier, `macos.blood`.
-   - **Plan B :** un petit fichier Objective-C, uniquement pour ce qui bloquerait, et seulement après t'en avoir parlé.
-3. **Demander l'éveil directement à macOS plutôt que lancer `caffeinate`.** Pas de processus en plus, et deux sécurités : macOS annule la demande si l'app s'arrête, et elle expire seule à l'heure de fin.
-4. **L'heure de fin est une heure réelle, pas un compteur.** Si le Mac est mis en veille à la main, le temps restant est juste au réveil.
-5. **Pour ajouter du temps, on repousse l'échéance de la demande en cours** au lieu d'en créer une deuxième. C'est ce que fait Insomnia : plus court, et il n'y a jamais de trou.
-6. **La même ligne de trois champs sert à démarrer et à ajouter du temps.** Seul le bouton change. Le temps restant ne peut pas dépasser 30 jours au total, pour éviter une faute de frappe. Il s'affiche en `2 j 4 h` au-delà d'une journée.
-   - **Plan B :** si la saisie au clavier marche mal dans le menu, les mêmes champs passent dans une petite fenêtre (maquette A).
+1. **A standard macOS menu, without Blood's graphics module (`pkg/ui`).** Insomnia opens a panel; here it would be a real menu, like Wi-Fi or sound. No GPU window open all the time, and the whole menu works from the keyboard.
+2. **All in Blood, without any Objective-C file.** The first version of the plan wrongly ruled this out. Blood can call a macOS method from a simple declaration (`@objc("setTitle:") fn set_title(...)`), and `pkg/objc` can create the class that receives the clicks. Sleep and battery go through ordinary C functions. And the goal is to learn Blood.
+   - **The price:** Blood does not check that our declarations match the real macOS methods. A type mistake crashes the app instead of being reported at compile time. So all these declarations stay in a single file, `macos.blood`.
+   - **Plan B:** a small Objective-C file, only for what would be blocked, and only after discussing it.
+3. **Asking macOS directly to stay awake rather than running `caffeinate`.** No extra process, and two safeguards: macOS cancels the request if the app stops, and it expires by itself at the end time.
+4. **The end time is a real time, not a counter.** If the Mac is put to sleep by hand, the time left is right on waking.
+5. **Adding time moves the deadline of the current request** instead of creating a second one. That is what Insomnia does: it is shorter, and there is never a gap.
+6. **The same line of three fields starts a session and adds time.** Only the button changes. The time left cannot exceed 30 days in total, to guard against typing mistakes. Beyond a day it reads `2d 4h`.
+   - **Plan B:** if typing works badly inside the menu, the same fields move to a small window (mockup A).
 
 ## Performance
 
-- **Sans session :** aucun réveil programmé, donc 0 % de CPU attendu.
-- **Avec session :** un réveil par minute, une lecture de la batterie, un redessin si le texte change. Aucune animation : c'est ce qui coûtait 46 % d'un cœur à Insomnia.
-- **Objectif :** moins de 0,1 % de CPU en moyenne sur 10 minutes de session. La documentation d'Insomnia annonce 0,85 % depuis son correctif.
+- **Without a session:** no planned wake-up, so 0% CPU expected.
+- **With a session:** one wake-up per minute, one battery reading, one redraw if the text changes. No animation: that is what cost Insomnia 46% of a core.
+- **Goal:** under 0.1% CPU on average over a 10-minute session. Insomnia's documentation claims 0.85% since its fix.
 
-## Étapes
+## Steps
 
-1. **Essai qui décide de la suite, 100 % en Blood.** Installer Blood sur le Mac (dans `~/.blood`), compiler un programme minimal, vérifier qu'il tourne sur le fil principal, puis afficher une icône dont le texte change et un menu qui réagit au clic, avec un champ où on peut taper au clavier. Je m'arrête là pour te montrer le résultat, que ça marche ou que ça bloque.
-2. **Logique de session**, avec ses tests : début, ajout de temps, fin, batterie faible, réveil après une veille manuelle, conversion et affichage des durées.
-3. **Accès au système :** menu, éveil, batterie.
-4. **Assemblage en `.app`** avec un petit script, car je n'ai pas trouvé d'outil pour ça dans Blood. Signature locale, installation dans `~/Applications`.
-5. **Vérifications sur le Mac**, sans session Insomnia active. À arrêter avant : en ce moment `SleepDisabled` vaut 1, donc le Mac ne se mettrait en veille dans aucun cas.
-   - `pmset -g assertions` montre la demande pendant la session, et plus après ;
-   - même chose après un `kill -9` de l'app ;
-   - l'option écran change bien le type de demande ;
-   - CPU et mémoire comparés à Insomnia sur 10 minutes.
-6. **Décision :** remplacer Insomnia ou non, puis lancer la version 2.
+1. **A trial that decides the rest, 100% in Blood.** Install Blood on the Mac (in `~/.blood`), compile a minimal program, check that it runs on the main thread, then show an icon whose text changes and a menu that reacts to clicks, with a field that accepts typing. Stop there to show the result, whether it works or not.
+2. **Session logic**, with its tests: start, added time, end, low battery, waking after a manual sleep, converting and displaying durations.
+3. **System access:** menu, staying awake, battery.
+4. **Packaging as an `.app`** with a small script, as I found no tool for that in Blood. Local signature, installed in `~/Applications`.
+5. **Checks on the Mac**, without an active Insomnia session. To be stopped first: `SleepDisabled` is currently 1, so the Mac would not sleep in any case.
+   - `pmset -g assertions` shows the request during the session, and no longer after it;
+   - same thing after a `kill -9` of the app;
+   - the screen option does change the kind of request;
+   - CPU and memory compared with Insomnia over 10 minutes.
+6. **Decision:** replace Insomnia or not, then start version 2.
 
-## Risques
+## Risks
 
-- ⚠️ **Rien n'a encore été compilé avec Blood**, ni sur le PC ni sur le Mac. L'étape 1 est là pour ça.
-- ⚠️ **Aucun exemple de menu macOS écrit en Blood pur.** Dans le dépôt de Blood, je n'ai vu ces appels directs que sur des objets de base, dans les tests de `pkg/objc` ; sa propre interface utilise des fichiers Objective-C. Le compilateur accepte les types dont on a besoin d'après ses sources, mais seul l'essai de l'étape 1 le prouvera.
-- ⚠️ **Taper dans un champ placé dans un menu est parfois capricieux sur macOS.** Testé à l'étape 1, avec la petite fenêtre comme solution de repli.
-- ⚠️ **Blood change souvent** (v0.0.19, sans compatibilité promise). On fixe la version utilisée.
-- ⚠️ **À vérifier à l'étape 1 :** que le programme Blood démarre bien sur le fil principal, obligatoire pour l'interface macOS.
-- ⚠️ **Version 2 :** un Mac fermé qui reste éveillé peut chauffer dans un sac. Il faut un mot de passe admin à l'installation, une règle limitée à deux commandes exactes, et le programme de garde. Insomnia et awaken ne doivent pas gérer ce réglage en même temps.
+- ⚠️ **Nothing has been compiled with Blood yet**, on the PC or on the Mac. That is what step 1 is for.
+- ⚠️ **No example of a macOS menu in pure Blood.** In Blood's repository, I only saw these direct calls on basic objects, in the `pkg/objc` tests; its own interface uses Objective-C files. Judging by its source, the compiler accepts the types we need, but only the step 1 trial will prove it.
+- ⚠️ **Typing in a field placed in a menu is sometimes unreliable on macOS.** Tested in step 1, with the small window as a fallback.
+- ⚠️ **Blood changes often** (v0.0.19, no compatibility promised). The version used is pinned.
+- ⚠️ **To check in step 1:** that the Blood program does start on the main thread, which the macOS interface requires.
+- ⚠️ **Version 2:** a closed Mac that stays awake can heat up in a bag. It takes an admin password at install time, a rule limited to two exact commands, and the guard program. Insomnia and awaken must not manage this setting at the same time.
 
-## Questions / choix à trancher
+## Open questions
 
-Aucune question ouverte. Dernière réponse : « + 30 min » et « + 1 h » sont retirés, les trois champs suffisent.
+None. Last answer: "+ 30 min" and "+ 1 h" are removed, the three fields are enough.

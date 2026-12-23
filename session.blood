@@ -128,13 +128,13 @@ pub fn menu_view(s: State, now: std.time.Timestamp, zone: i64, end_zone: i64) ->
         until: if s.until is .Some(end) { .Some(end_label(end, end_zone, now, zone)) } else { .None }
         keep_screen: s.keep_screen
         notice: if s.battery_low && s.battery_stopped {
-            .Some("Arrêté par la batterie : branche")
+            .Some("Stopped by battery: plug in")
         } else if s.battery_refused {
-            .Some("Batterie : branche, puis relance")
+            .Some("Not started: plug in, then retry")
         } else if s.battery_stopped {
-            .Some("Arrêté par la batterie : relance")
+            .Some("Stopped by battery: start again")
         } else if s.battery_low {
-            .Some("Batterie faible : branche le Mac")
+            .Some("Low battery: plug in to start")
         } else { .None }
         can_start: !s.battery_low
     }
@@ -145,27 +145,29 @@ priv fn end_label(end: std.time.Timestamp, end_zone: i64, now: std.time.Timestam
     let days = std.time.days_from_civil(e.date) - std.time.days_from_civil(std.time.at_offset(now, zone).date)
     let at = "${two_digits(e.time.hour.to_u64())}:${two_digits(e.time.minute.to_u64())}"
     if days == 0 {
-        "Éveillé jusqu’à $at"
+        "Awake until $at"
     } else if days == 1 {
-        "Éveillé jusqu’à demain $at"
+        "Awake until tomorrow $at"
     } else if days < 7 {
-        "Éveillé jusqu’à ${weekday_name(std.time.weekday(e.date))} $at"
+        "Awake until ${weekday_name(std.time.weekday(e.date))} $at"
     } else {
-        "Éveillé jusqu’au ${two_digits(e.date.day.to_u64())}/${two_digits(e.date.month.to_u64())} à $at"
+        "Awake until ${e.date.day.to_u64()} ${MONTHS[e.date.month.to_u64() - 1]} $at"
     }
 }
+
+const MONTHS: [str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 priv fn two_digits(n: u64) -> str { if n < 10 { "0$n" } else { "$n" } }
 
 priv fn weekday_name(d: std.time.Weekday) -> str {
     match d {
-        .Mon => "lundi"
-        .Tue => "mardi"
-        .Wed => "mercredi"
-        .Thu => "jeudi"
-        .Fri => "vendredi"
-        .Sat => "samedi"
-        .Sun => "dimanche"
+        .Mon => "Monday"
+        .Tue => "Tuesday"
+        .Wed => "Wednesday"
+        .Thu => "Thursday"
+        .Fri => "Friday"
+        .Sat => "Saturday"
+        .Sun => "Sunday"
     }
 }
 

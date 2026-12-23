@@ -1,5 +1,5 @@
 #!/bin/sh
-# Construit build/awaken.app. Avec --install, le copie dans ~/Applications.
+# Builds build/awaken.app. With --install, copies it to ~/Applications.
 set -eu
 cd "$(dirname "$0")"
 PATH="$HOME/.blood/bin:$PATH"
@@ -19,7 +19,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>CFBundleExecutable</key><string>awaken</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>0.1.0</string>
-    <key>CFBundleDevelopmentRegion</key><string>fr</string>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
 </dict>
@@ -32,5 +32,5 @@ if [ "${1:-}" = "--install" ]; then
     pkill -x awaken || true
     rm -rf "$HOME/Applications/awaken.app"
     cp -R "$APP" "$HOME/Applications/"
-    echo "Installé dans $HOME/Applications/awaken.app"
+    echo "Installed in $HOME/Applications/awaken.app"
 fi
