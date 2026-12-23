@@ -4,7 +4,70 @@ Status: steps 1 to 5 of the [plan](PLAN.md) are done, except for the ⚠️ poin
 
 ![The menu without a session, then during one](menu.png)
 
+## Windows
+
+Built in WSL and run on one PC: Windows 11 Pro (build 26300), one 2560 × 1440 screen at 100%, no battery, dark theme, in French. The app ran without administrator rights. The effect was read in `powercfg /requests`.
+
+**With real clicks and keys**, sent by a program while nobody was using the PC:
+
+| | Point | Result |
+|---|---|---|
+| ✅ | Left and right click on the eye | The menu opens in front, on the hours, even right after a launch |
+| ✅ | Typing, Tab, Backspace, arrows and Return | Same rules as on the Mac |
+| ✅ | A click elsewhere, Escape | The menu closes, nothing starts |
+| ✅ | Click on a ready-made duration | One request, for the system only |
+| ✅ | "Keep screen on" during a session | One request more, for the screen. Gone when unticked. The setting is saved, and read again after a restart |
+| ✅ | "Open at login", ticked then unticked | The registry value appears, then goes |
+| ✅ | `Ctrl+S`, `Ctrl+Q`, "Quit" | Work. No icon is left behind after quitting |
+
+**With messages sent straight to the window:**
+
+| | Point | Result |
+|---|---|---|
+| ✅ | `3h30` then Return, then 30 minutes added | Still a single request |
+| ✅ | End of a 1-minute session, with the real loop | Request there at 59.1 s, gone at 61.2 s |
+| ✅ | 100 openings | 10 graphic objects and 5.0 MB from the 10th to the 100th, about 4 ms of CPU each |
+| ✅ | Wake-up message | The request is asked for again, still a single one. No real sleep |
+| ✅ | Message of the end of a Windows session, menu open | The icon goes |
+| ✅ | Message of a restart of Explorer | The icon comes back. Explorer itself was not restarted |
+| ✅ | A click on the eye while the menu is open | It closes and stays closed. Done on the arrow which stands for the hidden eye |
+| ✅ | Switched off in the startup settings of Windows | The box is unticked and a click opens those settings. The "off" mark was written by hand |
+
+**Other checks:**
+
+| | Point | Result |
+|---|---|---|
+| ✅ | App killed during a session | Windows drops the request |
+| ✅ | Second launch | It stops by itself |
+| ✅ | CPU and memory | 0.0003% of one core when idle (1 minute), 0.001% in session (10 minutes, goal: under 0.1%). 4.7 MB of its own memory |
+| ✅ | Size and dependencies | 0.5 MB, only libraries which come with Windows |
+| ✅ | English, light theme, 150%, low battery | Seen in a throwaway variant which forces them |
+| ✅ | Warning icon | Only drawn to a picture |
+
+### Still to check on Windows
+
+- ⚠️ **awaken keeps the PC awake for real.** Windows lists the request, but no sleep was awaited: another app was also keeping the PC awake.
+- ⚠️ **Putting the PC to sleep by hand, then waking it** during a session.
+- ⚠️ **Opening at a real login.**
+- ⚠️ **Stopping at 10% battery.** Only tested with a fake battery.
+- ⚠️ **Restarting Explorer, several screens, Windows 10, opening the menu from the keyboard.**
+- ⚠️ **The tools installed by `pacman`**, as the README says: the same versions were used from a separate folder.
+
+### What differs from the Mac
+
+- **The time left is in the tooltip:** Windows shows no text beside an icon.
+- **The menu is a small window drawn by the app**, because a menu of Windows cannot hold fields. A screen reader does not read it.
+- **The request has no end of its own:** the app releases it on time. Windows also drops it when the PC is put to sleep by hand, so the app asks again on waking.
+- **The typing rules exist twice:** in `core/entry.blood`, with tests, and in `macos/menu_bar.blood`.
+- **If Windows refuses to put the menu in front**, it is shown but gets no keys until it is clicked. Seen only when a program opened it without a click.
+
+### How it is built
+
+Blood gives the LLVM code, then `windows/build.sh` compiles and links it with the free MinGW-w64 libraries. Blood does not support this route itself, so a new version may break it. The other route needs Microsoft's own libraries.
+
 ## Checked on this Mac
+
+These checks were made before the project was split into `core`, `macos` and `windows`. Since then, the Mac version has only been checked and translated to LLVM code from Linux, not linked or run.
 
 The screen was locked: the menu was opened by a program and the keys were sent straight to the process. The effect was read in `pmset -g assertions`.
 
@@ -30,7 +93,7 @@ These checks ran on test variants built outside the project, from the same code 
 | ✅ | Memory, about 10,600 redraws | Stable at 83 MB |
 | ✅ | After the UX pass (23 December), old and new versions side by side for 1 minute | CPU when idle 0.002% and 0.001%; in session 0.044% and 0.042%. Own memory when idle 14.2 and 14.6 MB; in session 15.9 and 16.0 MB |
 | ✅ | After opening the menu 80 times | 24.6 and 24.8 MB, stable from the 20th opening; about 55 ms of CPU per opening in both cases |
-| ✅ | Rules and loop | 41 tests (`blood test`) |
+| ✅ | Rules and loop | 41 tests at the time (`blood test`), 62 with the Windows version |
 | ✅ | French and English (23 December) | The menu opened in both, forced with `-AppleLanguages`, and in French by default on this French Mac. All 38 keyboard and mouse checks passed in French |
 | ✅ | Move to English (23 December) | Every heading fits the menu. 37 of 38 replayed keyboard and mouse checks passed; the other one passed 3 times out of 3 when run again |
 
