@@ -84,6 +84,7 @@ pub extern service Mac {
     @objc("setTag:") fn set_tag(o: Obj, tag: i64);
     @objc("tag") fn tag(o: Obj) -> i64;
     @objc("setState:") fn set_state(item: Obj, state: i64);
+    @objc("state") fn state(item: Obj) -> i64;
     @objc("setRepresentedObject:") fn set_represented(item: Obj, o: Option<Obj>);
     @objc("representedObject") fn represented(item: Obj) -> Option<Obj>;
     @objc("performClick:") fn perform_click(button: Obj, sender: Option<Obj>);
@@ -97,6 +98,7 @@ pub extern service Mac {
     @objc("setKeyEquivalent:") fn set_key(item: Obj, key: Obj);
     @objc("enclosingMenuItem") fn enclosing_item(view: Obj) -> Option<Obj>;
     @objc("menu") fn menu_of(item: Obj) -> Option<Obj>;
+    @objc("itemAtIndex:") fn item_at(menu: Obj, index: i64) -> Obj;
     @objc("itemWithTag:") fn item_with_tag(menu: Obj, tag: i64) -> Option<Obj>;
     @objc("view") fn view_of(item: Obj) -> Option<Obj>;
     @objc("highlightedItem") fn highlighted(menu: Obj) -> Option<Obj>;
