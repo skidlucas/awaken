@@ -28,15 +28,16 @@ Ces essais portent sur des variantes de test construites hors du projet, avec le
 | ✅ | CPU sur 10 minutes de session | 0,03 % en moyenne (objectif : moins de 0,1 %). Insomnia 0.1.0 au même moment : 41 %, défaut corrigé par son auteur en 0.2.0 |
 | ✅ | Mémoire pendant cette mesure | 78 Mo, contre 249 Mo pour Insomnia |
 | ✅ | Mémoire, environ 10 600 redessins | Stable à 83 Mo |
-| ✅ | Logique et boucle | 32 tests (`blood test`) |
+| ✅ | Logique et boucle | 33 tests (`blood test`) |
 
 ## À vérifier à la main
 
 - ✅ **Le Mac reste éveillé grâce à awaken** : le 23 décembre, écran verrouillé et éteint, awaken seul à demander l'éveil de 8 h 24 à 8 h 40 (veille réglée à 1 minute, `SleepDisabled` à 0), aucune mise en veille au journal. Pas de contre-essai sans awaken.
 - ✅ **Vrai clavier dans les champs** : confirmé le 23 décembre, pas besoin du plan B.
 - ✅ **⌘Q menu ouvert** : confirmé le 23 décembre.
+- ⚠️ **⌘S pour arrêter la session, menu ouvert.** Même mécanisme que ⌘Q, mais les touches ⌘ simulées n'atteignent pas le menu, donc pas testé.
 - ⚠️ **Lancement à une vraie ouverture de session.** Le réglage est enregistré par macOS, la prochaine ouverture reste à voir.
-- ⚠️ **Arrêt à 10 % de batterie en conditions réelles.** Testé seulement avec une batterie factice.
+- ⚠️ **Arrêt à 10 % de batterie en conditions réelles.** Testé seulement avec une batterie factice. La notification de macOS au branchement n'a pas pu être déclenchée non plus.
 - ⚠️ **Mise en veille à la main puis réveil.** Testé seulement sur la logique. Le texte peut avoir jusqu'à une minute de retard au réveil.
 
 ## Écarts avec le plan
@@ -46,7 +47,7 @@ Ces essais portent sur des variantes de test construites hors du projet, avec le
 - **`MenuBar.render` est coupé en `set_title` et `set_menu`**, et `view` en `title` et `menu_view`, pour ne pas refaire le menu chaque minute.
 - **Pas de contrôle du fil principal au démarrage** : l'essai a montré que Blood y démarre toujours.
 - **Au-delà de 30 jours au total**, un ajout est ramené à 30 jours. Le bouton l'annonce pendant la saisie, et un bip signale un ajout raccourci.
-- **Batterie à 10 % ou moins :** une demande est refusée avec un bip, l'œil porte un triangle d'alerte et le menu dit de brancher le Mac. L'alerte s'efface dans la minute qui suit le branchement.
+- **Batterie à 10 % ou moins :** la session s'arrête, ou la demande est refusée, avec un bip. L'œil porte un triangle d'alerte et le menu dit de brancher le Mac puis de relancer : la session ne reprend pas seule. macOS prévient l'app quand la batterie change ; à défaut, l'alerte s'efface dans la minute qui suit le branchement.
 
 ## Pièges de Blood 0.0.19
 
@@ -63,7 +64,7 @@ Le menu s'ouvre sur les heures. Tout ce qui est tapé est lu comme une suite, da
 | `3` | 3 h |
 | `d3`, `j3` | 3 jours |
 | `h4`, `m30`, `d3h4m30` | 4 h, 30 min, 3 j 4 h 30 |
-| `3h`, `3h30`, `30m`, `2j4h` | 3 h, 3 h 30, 30 min, 2 j 4 h |
-| `3m30`, `3d2` | 3 h 30, 2 j 3 h : le premier nombre est en heures, la lettre va avec le nombre qui la suit |
+| `3h`, `3h30`, `30m`, `2j4h`, `2d4` | 3 h, 3 h 30, 30 min, 2 j 4 h, 2 j 4 h |
+| `3m30` | 3 h 30 : le premier nombre est en heures, la lettre va avec le nombre qui la suit |
 
-Le bouton répète la durée comprise. Après un clic, Tab ou un effacement, une lettre ne fait plus que changer de champ. Une durée tapée l'emporte sur la ligne survolée par la souris, mais une ligne choisie aux flèches l'efface.
+Le bouton répète la durée comprise. Après un clic, Tab ou un effacement, une lettre ne fait plus que changer de champ. Une durée tapée l'emporte sur la ligne survolée par la souris, mais Entrée lance la ligne choisie aux flèches. La durée reste alors dans les champs, ce qui permet de cocher une option au clavier ; taper autre chose repart de zéro.

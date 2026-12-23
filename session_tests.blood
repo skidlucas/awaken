@@ -57,12 +57,19 @@ test "adding time to a session that ended while the menu was open starts a new o
 test "a low battery stops the session and explains why" {
     let s = started(60)
     assert step(mut s, .Tick, at(1), OK).len() == 0
-    assert step(mut s, .Tick, at(2), LOW) == [Action.Release]
-    assert menu_view(s, at(2), 0).notice == .Some("Batterie faible : branche le Mac")
+    assert step(mut s, .Tick, at(2), LOW) == [Action.Release, Action.Beep]
+    assert menu_view(s, at(2), 0).notice == .Some("Batterie : branche, puis relance")
     assert step(mut s, .Add { minutes: 30 }, at(3), LOW) == [Action.Beep]
     assert title(s, at(3)) == ""
     assert step(mut s, .Add { minutes: 30 }, at(4), PLUGGED).len() == 1
     assert menu_view(s, at(4), 0).notice == .None
+}
+
+test "a low battery is announced before a session is asked for" {
+    let s = State {}
+    assert step(mut s, .Tick, at(0), LOW).len() == 0
+    assert menu_view(s, at(0), 0).notice == .Some("Batterie faible : branche le Mac")
+    assert !s.battery_stopped
 }
 
 test "the battery warning goes away once the Mac is charging" {
@@ -79,7 +86,7 @@ test "the battery warning goes away once the Mac is charging" {
 test "a session that ended on time is not blamed on the battery" {
     let s = started(30)
     let _ = step(mut s, .Tick, at(30), LOW)
-    assert menu_view(s, at(30), 0).notice == .None
+    assert !s.battery_stopped
 }
 
 test "stop releases once" {

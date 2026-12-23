@@ -9,6 +9,7 @@ Package {
             "objc_registerClassPair", "class_addMethod", "sel_registerName", "NSBeep",
             "IOPMAssertionCreateWithDescription", "IOPMAssertionSetProperty", "IOPMAssertionRelease",
             "IOPSCopyPowerSourcesInfo", "IOPSCopyPowerSourcesList", "IOPSGetPowerSourceDescription",
+            "IOPSNotificationCreateRunLoopSource", "CFRunLoopGetMain", "CFRunLoopAddSource",
             "NSObject", "NSApplication", "NSString", "NSDate", "NSEvent", "NSStatusBar", "NSMenu", "NSMenuItem",
             "NSView", "NSTextField", "NSButton", "NSImage", "NSFont", "NSNumber", "NSNotificationCenter",
             "retain", "release", "alloc", "init", "stringWithUTF8String:", "sharedApplication",

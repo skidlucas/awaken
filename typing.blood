@@ -32,7 +32,7 @@ pub struct Reading {
 }
 
 /// Letters may come before their number (`d2h4`) or after it (`2j4h30`). A number typed first counts
-/// as hours until its letter comes. `3m30` and `3d2` are hours followed by a letter and its number.
+/// as hours until its letter comes. `3m30` is hours followed by a letter and its number.
 pub fn read_sequence(seq: str) -> Reading {
     let parts = split(seq)
     let r = Reading {}
@@ -65,12 +65,12 @@ priv fn number_first_end(parts: Vec<str>) -> u64 {
     i
 }
 
-/// `j` and `h` after a number leave a smaller unit for the next one, `d` and `m` do not.
+/// Days and hours leave a smaller unit for the next number, minutes do not.
 priv fn letters_come_first(parts: Vec<str>, end: u64) -> bool {
     let i: u64 = 1
     let last = ""
     while i < end {
-        if parts[i] == last || parts[i] == "j" || parts[i] == "h" { return false }
+        if parts[i] != "m" || parts[i] == last { return false }
         last = parts[i].clone()
         i += 2
     }
@@ -78,7 +78,7 @@ priv fn letters_come_first(parts: Vec<str>, end: u64) -> bool {
 }
 
 /// Where the cursor goes once a number has received its letter.
-priv fn after(letter: str) -> i64 { if letter == "j" { HOURS } else if letter == "d" { DAYS } else { MINUTES } }
+priv fn after(letter: str) -> i64 { if unit_of(letter) == DAYS { HOURS } else { MINUTES } }
 
 priv fn put(mut r: Reading, field: i64, text: str) {
     if field == DAYS { r.days = text.clone() } else if field == HOURS { r.hours = text.clone() } else { r.minutes = text.clone() }
@@ -109,10 +109,10 @@ priv fn is_digit(b: u8) -> bool { b >= 48 && b <= 57 }
 
 /// The digits an AZERTY top row stands for when typed without Shift, on Mac and PC keyboards.
 /// Quotes are listed straight and curly, because macOS may curl them while typing.
-const AZERTY_DIGITS: [(str, str); 18] = [
+const AZERTY_DIGITS: [(str, str); 22] = [
     ("&", "1"), ("é", "2"), ("\"", "3"), ("“", "3"), ("”", "3"), ("«", "3"), ("»", "3"),
     ("'", "4"), ("‘", "4"), ("’", "4"), ("(", "5"), ("§", "6"), ("-", "6"), ("è", "7"),
-    ("!", "8"), ("_", "8"), ("ç", "9"), ("à", "0"),
+    ("!", "8"), ("_", "8"), ("ç", "9"), ("à", "0"), ("É", "2"), ("È", "7"), ("Ç", "9"), ("À", "0"),
 ]
 
 priv fn azerty_to_digits(typed: str) -> str {

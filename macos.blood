@@ -153,6 +153,9 @@ pub extern service Mac {
     fn power_info() -> Option<Obj> = "IOPSCopyPowerSourcesInfo";
     fn power_list(info: Obj) -> Option<Obj> = "IOPSCopyPowerSourcesList";
     fn power_source(info: Obj, source: Obj) -> Option<Obj> = "IOPSGetPowerSourceDescription";
+    fn power_changes(f: std.ffi.CFn<fn(Option<Obj>) -> ()>, context: Option<Obj>) -> Option<Obj> = "IOPSNotificationCreateRunLoopSource";
+    fn main_loop() -> Obj = "CFRunLoopGetMain";
+    fn add_source(run_loop: Obj, source: Obj, mode: Obj) = "CFRunLoopAddSource";
     @objc("count") fn count(array: Obj) -> u64;
     @objc("objectAtIndex:") fn at(array: Obj, i: u64) -> Obj;
     @objc("objectForKey:") fn get(dict: Obj, key: Obj) -> Option<Obj>;
@@ -166,6 +169,7 @@ pub extern service Mac {
     @c_symbol("awaken_field_changed") fn field_changed_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> ()>;
     @c_symbol("awaken_field_clicked") fn field_clicked_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> ()>;
     @c_symbol("awaken_field_typed") fn field_typed_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, u64, u64, Option<Obj>) -> bool>;
+    @c_symbol("awaken_power_changed") fn power_changed_cb() -> std.ffi.CFn<fn(Option<Obj>) -> ()>;
     @c_symbol("awaken_row_moved") fn row_moved_cb() -> std.ffi.CFn<fn(Obj, Sel) -> ()>;
 }
 

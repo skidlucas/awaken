@@ -16,6 +16,10 @@ const PICK_STOP: i64 = -2
 const PICK_SCREEN: i64 = -3
 const PICK_QUIT: i64 = -4
 const PICK_LOGIN: i64 = -5
+const POWER_CHANGED: i64 = -6
+
+/// Takes the place of the typed sequence once the arrows have chosen a line.
+const LINE_CHOSEN: str = "↓"
 
 // The two uses of the button, by tag.
 const START: i64 = 11
@@ -24,6 +28,8 @@ const ADD: i64 = 12
 const EVENT_KEY_DOWN: u64 = 10
 const EVENT_KEY_UP: u64 = 11
 const EVENT_PICK: u64 = 15
+/// The mask for `EVENT_PICK` alone.
+const PICK_EVENTS: u64 = 0x8000
 const KEY_RETURN: u16 = 36
 const KEY_ENTER: u16 = 76
 const KEY_DOWN: u16 = 125
@@ -100,6 +106,10 @@ priv fn open_bar() -> Bar needs { Mac } {
     Mac.set_menu(item, menu)
     Mac.observe(Mac.default_center(Mac.center_cls()), target, Mac.sel(c"menuEnded:"), ns(c"NSMenuDidEndTrackingNotification"), menu)
 
+    if Mac.power_changes(Mac.power_changed_cb(), .None) is .Some(source) {
+        Mac.add_source(Mac.main_loop(), source, ns(c"kCFRunLoopDefaultMode"))
+    }
+
     let (row, row_button) = open_row(target)
     let row_item = new_item("", target, PICK_ROW)
     Mac.set_view(row_item, row)
@@ -172,7 +182,7 @@ priv fn fill_menu(bar: Bar, m: MenuView) needs { Mac } {
     add_separator(bar)
     if running {
         let stop = new_item("Arrêter maintenant", bar.target, PICK_STOP)
-        Mac.set_key(stop, ns(c"."))
+        Mac.set_key(stop, ns(c"s"))
         append(bar, stop)
     } else {
         append(bar, new_item("30 minutes", bar.target, 30))
@@ -209,8 +219,14 @@ priv fn add_separator(bar: Bar) needs { Mac } { Mac.add_item(bar.menu, Mac.separ
 priv fn handle_next(bar: Bar, until: Obj) -> Option<Event> needs { Mac } {
     let pool = Mac.pool_push()
     defer Mac.pool_pop(pool)
-    // An option was ticked with a duration already typed: back to the menu, to start it.
-    if Mac.represented(bar.row_item) is .Some(_) { Mac.perform_click(bar.button, .None) }
+    if Mac.represented(bar.row_item) is .Some(_) {
+        // An option was ticked with a duration already typed: apply it, then back to the menu.
+        let now = Mac.date_in(Mac.date_cls(), 0.0)
+        if Mac.next_event(bar.app, PICK_EVENTS, now, ns(c"kCFRunLoopDefaultMode"), true) is .Some(ev) {
+            return picked(bar, Mac.event_data(ev))
+        }
+        Mac.perform_click(bar.button, .None)
+    }
     let .Some(ev) = Mac.next_event(bar.app, ANY_EVENT, until, ns(c"kCFRunLoopDefaultMode"), true) else { return .Some(.Tick) }
     if Mac.event_type(ev) == EVENT_PICK { return picked(bar, Mac.event_data(ev)) }
     // Returns only once the menu is closed, when this event opens it.
@@ -224,6 +240,7 @@ priv fn picked(bar: Bar, tag: i64) -> Option<Event> needs { Mac } {
     if tag == PICK_SCREEN { return .Some(.ToggleScreen) }
     if tag == PICK_LOGIN { return .Some(.ToggleLogin) }
     if tag == PICK_QUIT { return .Some(.Quit) }
+    if tag == POWER_CHANGED { return .Some(.Tick) }
     .None
 }
 
@@ -233,13 +250,16 @@ priv fn post_pick(tag: i64) needs { Mac } {
     Mac.post_event(Mac.app(Mac.app_cls()), ev, false)
 }
 
+/// Called by macOS when the Mac is plugged in or out, and as the battery level changes.
+@c_fn("awaken_power_changed") pub fn power_changed(_context: Option<Obj>) { provide { Mac } { post_pick(POWER_CHANGED) } }
+
 @c_fn("awaken_pick") pub fn pick(_this: Obj, _cmd: Sel, item: Obj) {
     provide { Mac } {
         // `menu_ended` has already sent the typed duration.
         let tag = Mac.tag(item)
         if Mac.menu_of(item) is .Some(menu) {
             if minutes_in_menu(menu) > 0 {
-                if closed_by_return() { return }
+                if closed_by_return() && !line_chosen(menu) { return }
                 if tag == PICK_SCREEN || tag == PICK_LOGIN { reopen_with_fields(menu) }
             }
         }
@@ -267,7 +287,7 @@ priv fn post_pick(tag: i64) needs { Mac } {
         if !closed_by_return() { return }
         let .Some(menu) = Mac.notification_object(notification) else { return }
         let minutes = minutes_in_menu(menu)
-        if minutes > 0 { post_pick(minutes) }
+        if minutes > 0 && !line_chosen(menu) { post_pick(minutes) }
     }
 }
 
@@ -283,21 +303,31 @@ priv fn key_of(ev: Obj) -> u16 needs { Mac } {
     if kind == EVENT_KEY_DOWN || kind == EVENT_KEY_UP { Mac.key_code(ev) } else { 0 }
 }
 
-/// A line reached with the arrows is a choice, unlike one the mouse happens to be on: it replaces
-/// the typed duration.
+/// A line reached with the arrows is a choice, unlike one the mouse happens to be on: Return runs it
+/// even with a duration typed. The duration stays, for the options, until something else is typed.
 @c_fn("awaken_highlight") pub fn highlight(_this: Obj, _cmd: Sel, menu: Obj, item: Option<Obj>) {
     provide { Mac } {
         let .Some(line) = item else { return }
         if Mac.tag(line) == PICK_ROW { return }
         let .Some(ev) = Mac.current_event(Mac.app(Mac.app_cls())) else { return }
         let key = key_of(ev)
-        if key != KEY_DOWN && key != KEY_UP { return }
         if row_in_menu(menu) is .Some(row) {
-            clear_fields(row)
-            Mac.set_identifier(row, .Some(ns(c"")))
-            focus(row, HOURS)
+            if key == KEY_DOWN || key == KEY_UP {
+                Mac.set_identifier(row, .Some(ns_text(LINE_CHOSEN)))
+                focus(row, HOURS)
+            } else if line_chosen(menu) {
+                Mac.set_identifier(row, .Some(ns(c"")))
+            }
         }
     }
+}
+
+priv fn line_chosen(menu: Obj) -> bool needs { Mac } {
+    if row_in_menu(menu) is .Some(row) { is_chosen(row) } else { false }
+}
+
+priv fn is_chosen(row: Obj) -> bool needs { Mac } {
+    if Mac.identifier(row) is .Some(id) { Mac.utf8(id) == .Some(LINE_CHOSEN) } else { false }
 }
 
 priv fn reopen_with_fields(menu: Obj) needs { Mac } {
@@ -409,9 +439,18 @@ priv fn accepts(field: Obj, editor: Obj, from: u64, replaced: u64, typed: Option
     let .Some(row) = Mac.superview(field) else { return true }
     let text = Mac.utf8(ns_typed) ?? ""
     if text == "" { Mac.set_identifier(row, .None); return true }
+    if is_chosen(row) && !(read_typed(text) is .Refused) {
+        // Typing again after the arrows starts a new duration.
+        clear_fields(row)
+        Mac.set_identifier(row, .Some(ns(c"")))
+        Mac.insert_text(editor, ns_typed, Range { from: NOT_FOUND, len: 0 })
+        return false
+    }
     let current = Mac.utf8(Mac.editor_text(editor)) ?? ""
     let at_end = from + replaced == current.len() && (replaced == 0 || from == 0)
-    let sequence = if at_end { sequence_in(row, Mac.tag(field)) } else { Option<str>.None }
+    let replaces_all = replaced == current.len()
+    let ongoing = if at_end { sequence_in(row, Mac.tag(field)) } else { Option<str>.None }
+    let sequence = if ongoing is .None && replaces_all && only_hours(row, field) { Option<str>.Some("") } else { ongoing }
     match read_typed(text) {
         .Digits { text: digits } => {
             // Counted again when it comes back translated.
@@ -431,6 +470,11 @@ priv fn accepts(field: Obj, editor: Obj, from: u64, replaced: u64, typed: Option
         .Refused => { Mac.beep() }
     }
     false
+}
+
+/// The fields then look as they do when the menu opens, so typing must work as it does then.
+priv fn only_hours(row: Obj, field: Obj) -> bool needs { Mac } {
+    Mac.tag(field) == HOURS && field_value(row, DAYS) == 0 && field_value(row, MINUTES) == 0
 }
 
 /// Everything typed since the menu opened, kept as the line's identifier. `None` once the user has

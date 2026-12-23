@@ -9,6 +9,7 @@ pub struct State {
     keep_screen: bool = false
     /// The last session was ended or refused by the battery, which the menu must explain.
     battery_stopped: bool = false
+    battery_low: bool = false
 }
 
 @derive(Copy)
@@ -50,12 +51,14 @@ pub fn Battery.is_low(b: Battery) -> bool { b.on_battery && b.percent <= LOW_BAT
 
 pub fn step(mut s: State, ev: Event, now: std.time.Timestamp, battery: Battery) -> Vec<Action> {
     let actions: Vec<Action> = []
-    if !battery.is_low() { s.battery_stopped = false }
+    s.battery_low = battery.is_low()
+    if !s.battery_low { s.battery_stopped = false }
     if s.until is .Some(end) {
         if end.ns <= now.ns || battery.is_low() {
             s.battery_stopped = end.ns > now.ns
             s.until = .None
             actions.push(.Release)
+            if s.battery_stopped { actions.push(.Beep) }
         }
     }
     match ev {
@@ -114,7 +117,11 @@ pub fn menu_view(s: State, now: std.time.Timestamp, zone: i64) -> MenuView {
     MenuView {
         until: if s.until is .Some(end) { .Some(end_label(end, now, zone)) } else { .None }
         keep_screen: s.keep_screen
-        notice: if s.battery_stopped { .Some("Batterie faible : branche le Mac") } else { .None }
+        notice: if s.battery_stopped {
+            .Some("Batterie : branche, puis relance")
+        } else if s.battery_low {
+            .Some("Batterie faible : branche le Mac")
+        } else { .None }
     }
 }
 
