@@ -19,7 +19,7 @@ Package {
             "button", "setTitle:", "setImage:", "setImagePosition:",
             "imageWithSystemSymbolName:accessibilityDescription:", "setMenu:", "setAutoenablesItems:",
             "initWithTitle:action:keyEquivalent:", "setTarget:", "setAction:", "setTag:", "tag", "setState:",
-            "setEnabled:", "removeAllItems", "addItem:", "separatorItem", "setView:", "enclosingMenuItem", "highlightedItem", "keyCode", "currentEvent",
+            "setEnabled:", "removeAllItems", "addItem:", "separatorItem", "setView:", "enclosingMenuItem", "highlightedItem", "itemWithTag:", "view", "keyCode", "currentEvent",
             "defaultCenter", "addObserver:selector:name:object:", "object", "setKeyEquivalent:", "menu",
             "cancelTracking", "initWithFrame:", "setFrame:", "addSubview:", "setAutoresizingMask:", "viewWithTag:", "window",
             "makeFirstResponder:", "setStringValue:", "integerValue", "stringValue", "UTF8String", "setAlignment:", "setNextKeyView:",

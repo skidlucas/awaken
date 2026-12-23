@@ -85,6 +85,8 @@ pub extern service Mac {
     @objc("setKeyEquivalent:") fn set_key(item: Obj, key: Obj);
     @objc("enclosingMenuItem") fn enclosing_item(view: Obj) -> Option<Obj>;
     @objc("menu") fn menu_of(item: Obj) -> Option<Obj>;
+    @objc("itemWithTag:") fn item_with_tag(menu: Obj, tag: i64) -> Option<Obj>;
+    @objc("view") fn view_of(item: Obj) -> Option<Obj>;
     @objc("highlightedItem") fn highlighted(menu: Obj) -> Option<Obj>;
     @objc("cancelTracking") fn cancel_tracking(menu: Obj);
 

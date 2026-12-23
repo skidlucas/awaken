@@ -14,6 +14,7 @@ Ces essais portent sur des variantes de test construites hors du projet, avec le
 |---|---|---|
 | ✅ | Champs, Tab et Entrée, une fois les touches arrivées à l'app | 0 j / 2 h / 5 min donne une demande de 7500 s |
 | ✅ | Chiffres du haut d'un clavier AZERTY, sans Maj | Les dix touches donnent le bon chiffre, comme le pavé numérique |
+| ✅ | Durée tapée puis Entrée, souris sur une autre ligne | La durée tapée l'emporte (avant : la ligne survolée) |
 | ✅ | Échap après avoir tapé, Entrée à zéro | Aucune demande |
 | ✅ | Ajouter 1 jour | 93 899 s, toujours une seule demande |
 | ✅ | Bouton « Démarrer » | Ferme le menu et démarre |
@@ -30,7 +31,7 @@ Ces essais portent sur des variantes de test construites hors du projet, avec le
 ## À vérifier à la main
 
 - ⚠️ **Le Mac reste vraiment éveillé grâce à awaken.** `SleepDisabled` vaut 1 à cause d'Insomnia : le Mac ne dormirait dans aucun cas.
-- ⚠️ **Vrai clic sur l'icône, puis vraies touches et Entrée.** C'est la question de l'étape 1 et elle reste ouverte : rien ne prouve encore que le clavier arrive aux champs quand une autre app est au premier plan. Sinon, plan B : les mêmes champs dans une petite fenêtre.
+- ✅ **Vrai clavier dans les champs** : confirmé le 23 décembre, pas besoin du plan B.
 - ⚠️ **⌘Q menu ouvert.** Le raccourci simulé est ignoré, mais une app Swift témoin l'ignore aussi : le test ne permet pas de conclure.
 - ⚠️ **Arrêt à 10 % de batterie en conditions réelles.** Testé seulement avec une batterie factice.
 - ⚠️ **Mise en veille à la main puis réveil.** Testé seulement sur la logique. Le texte peut avoir jusqu'à une minute de retard au réveil.

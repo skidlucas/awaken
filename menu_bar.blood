@@ -215,7 +215,11 @@ priv fn post_pick(tag: i64) needs { Mac } {
 }
 
 @c_fn("awaken_pick") pub fn pick(_this: Obj, _cmd: Sel, item: Obj) {
-    provide { Mac } { post_pick(Mac.tag(item)) }
+    provide { Mac } {
+        // `menu_ended` has already sent the typed duration.
+        if Mac.menu_of(item) is .Some(menu) { if closed_by_return() && has_typed(menu) { return } }
+        post_pick(Mac.tag(item))
+    }
 }
 
 @c_fn("awaken_pick_from_row") pub fn pick_from_row(_this: Obj, _cmd: Sel, button: Obj) {
@@ -228,19 +232,33 @@ priv fn post_pick(tag: i64) needs { Mac } {
     }
 }
 
-/// Return never reaches the fields: the menu takes it, closes, and ignores a custom line. So a menu
-/// closed by Return while on that line, or on none, counts as a click on the button.
+/// Return never reaches the fields: the menu takes it, closes, and runs the highlighted line, which
+/// may only be the one under the mouse. So a typed duration wins over that line. Without one, Return
+/// counts as a click on the button when no other line is highlighted.
 @c_fn("awaken_menu_ended") pub fn menu_ended(_this: Obj, _cmd: Sel, notification: Obj) {
     provide { Mac } {
-        let .Some(ev) = Mac.current_event(Mac.app(Mac.app_cls())) else { return }
-        let kind = Mac.event_type(ev)
-        if kind != EVENT_KEY_DOWN && kind != EVENT_KEY_UP { return }
-        let key = Mac.key_code(ev)
-        if key != KEY_RETURN && key != KEY_ENTER { return }
+        if !closed_by_return() { return }
         let .Some(menu) = Mac.notification_object(notification) else { return }
         let on_row = if Mac.highlighted(menu) is .Some(item) { Mac.tag(item) == PICK_ROW } else { true }
-        if on_row { post_pick(PICK_ROW) }
+        if on_row || has_typed(menu) { post_pick(PICK_ROW) }
     }
+}
+
+priv fn closed_by_return() -> bool needs { Mac } {
+    let .Some(ev) = Mac.current_event(Mac.app(Mac.app_cls())) else { return false }
+    let kind = Mac.event_type(ev)
+    if kind != EVENT_KEY_DOWN && kind != EVENT_KEY_UP { return false }
+    let key = Mac.key_code(ev)
+    key == KEY_RETURN || key == KEY_ENTER
+}
+
+priv fn has_typed(menu: Obj) -> bool needs { Mac } {
+    let .Some(item) = Mac.item_with_tag(menu, PICK_ROW) else { return false }
+    let .Some(row) = Mac.view_of(item) else { return false }
+    for tag in DAYS..=MINUTES {
+        if Mac.view_with_tag(row, tag) is .Some(f) { if Mac.integer(f) != 0 { return true } }
+    }
+    false
 }
 
 @c_fn("awaken_field_changed") pub fn field_changed(_this: Obj, _cmd: Sel, notification: Obj) {
