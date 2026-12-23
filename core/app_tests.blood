@@ -82,19 +82,30 @@ test "the screen option asks for the new hold before dropping the old one, and s
     }
 }
 
+test "waking up replaces the request, which the system may have dropped" {
+    provide { std.sys.MemFs } {
+        assert play([Event.Add { minutes: 30 }, Event.Resume], false) == [
+            "title []", "menu idle false",
+            "hold 1 1800 false", "title [30m]", "menu session false",
+            "hold 2 1800 false", "release 1",
+            "release 2",
+        ]
+    }
+}
+
 test "nothing is redrawn when nothing changed" {
     provide { std.sys.MemFs } {
         assert play([Event.Tick, Event.Tick, Event.Tick], false) == ["title []", "menu idle false"]
     }
 }
 
-test "the menu does not promise an awake Mac when macOS refuses" {
+test "the menu does not promise an awake computer when the system refuses" {
     provide { std.sys.MemFs } {
         assert play([Event.Add { minutes: 30 }], true) == ["title []", "menu idle false", "refused", "beep"]
     }
 }
 
-test "launching at login is macOS's setting: nothing is saved or redrawn" {
+test "launching at login is the system's setting: nothing is saved or redrawn" {
     provide { std.sys.MemFs } {
         assert play([Event.ToggleLogin], false) == ["title []", "menu idle false", "login"]
     }

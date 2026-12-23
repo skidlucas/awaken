@@ -7,7 +7,7 @@ pub const LOW_BATTERY: u32 = 10
 pub struct State {
     until: Option<std.time.Timestamp> = .None
     keep_screen: bool = false
-    /// The battery ended the last session. Stays true until the user has seen it on a charged Mac.
+    /// The battery ended the last session. Stays true until the user has seen it on a charged computer.
     battery_stopped: bool = false
     battery_refused: bool = false
     battery_low: bool = false
@@ -24,13 +24,15 @@ pub enum Event {
     ToggleScreen,
     ToggleLogin,
     Tick,
+    /// The computer was asleep. Windows forgets the request when the user puts it to sleep by hand.
+    Resume,
     MenuClosed,
     Quit,
 }
 
 @derive(Copy, Eq, Show)
 pub enum Action {
-    /// Keeps the Mac awake for `seconds` from now, replacing any earlier request.
+    /// Keeps the computer awake for `seconds` from now, replacing any earlier request.
     Hold { seconds: u64, keep_screen: bool },
     /// Moves the current request's end to `seconds` from now.
     ExtendHold { seconds: u64 },
@@ -95,6 +97,9 @@ pub fn step(mut s: State, ev: Event, now: std.time.Timestamp, battery: Battery) 
         }
         .ToggleLogin => { actions.push(.ToggleLogin) }
         .Tick => {}
+        .Resume => {
+            if s.until is .Some(end) { actions.push(.Hold { seconds: seconds_until(end, now), keep_screen: s.keep_screen }) }
+        }
         .MenuClosed => { if !s.battery_low { s.battery_stopped = false } }
         .Quit => {
             if s.until is .Some(_) { actions.push(.Release) }
@@ -108,7 +113,7 @@ pub fn step(mut s: State, ev: Event, now: std.time.Timestamp, battery: Battery) 
 /// How long the app may sleep before something shown may change. `None` when nothing will.
 pub fn next_wake(s: State, now: std.time.Timestamp) -> Option<std.time.Duration> {
     let .Some(end) = s.until else {
-        // Nothing can start on a low battery, so its end must be seen even if macOS does not tell.
+        // Nothing can start on a low battery, so its end must be seen even if the system does not tell.
         return if s.battery_low { .Some(std.time.Duration { ns: MINUTE_NS }) } else { .None }
     }
     let left = end.ns - now.ns

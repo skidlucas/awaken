@@ -1,7 +1,7 @@
-/// What the app asks of the system. Each service has a macOS layer and a fake one in the tests.
+/// What the app asks of the system. Each service has one layer per system and a fake one in the tests.
 namespace awaken
 
-/// A request to stay awake, as macOS numbers it.
+/// A request to stay awake, as the system's layer numbers it.
 @derive(Copy, Eq, Show)
 pub struct Hold { id: u32 }
 
@@ -9,14 +9,15 @@ pub struct Hold { id: u32 }
 pub struct PowerError { code: i32 }
 
 pub service Power {
-    /// macOS drops the request by itself after `seconds`, or when the app exits.
+    /// The request must not outlive the app. macOS also drops it by itself after `seconds`; Windows
+    /// does not, and relies on `release`.
     fn hold(seconds: u64, keep_screen: bool) -> Hold fails { PowerError };
     fn extend(h: Hold, seconds: u64) fails { PowerError };
     fn release(h: Hold) fails { PowerError };
 }
 
 pub service BatteryHost {
-    /// A Mac without a battery reads as plugged in and full.
+    /// A computer without a battery reads as plugged in and full.
     fn read() -> Battery;
 }
 
@@ -24,7 +25,7 @@ pub service BatteryHost {
 pub struct LoginError { status: i64 }
 
 pub service LoginItem {
-    /// macOS keeps this setting, and System Settings may change it too, so the app stores nothing.
+    /// The system keeps this setting, and its own settings may change it too, so the app stores nothing.
     fn toggle() fails { LoginError };
 }
 

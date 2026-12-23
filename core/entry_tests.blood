@@ -1,0 +1,171 @@
+namespace awaken
+
+priv fn lines() -> Vec<Event> { [Event.Add { minutes: 30 }, Event.ToggleScreen, Event.ToggleLogin, Event.Quit] }
+
+/// Types each character, `<` standing for Backspace and `>` for Tab.
+priv fn keys(mut e: Entry, typed: str) {
+    for c in typed.chars() {
+        let text = std.text.from_scalar(c)
+        let key: Key = if text == "<" { .Erase } else if text == ">" { .Next } else { .Text { typed: text } }
+        let _ = e.press(key, lines())
+    }
+}
+
+priv fn typing(typed: str) -> Entry {
+    let e = Entry {}
+    keys(mut e, typed)
+    e
+}
+
+priv fn entered(typed: str) -> Pressed {
+    let e = typing(typed)
+    e.press(.Enter, lines())
+}
+
+/// Days, hours and minutes as shown, with `*` after the field the cursor is in.
+priv fn fields(e: Entry) -> str {
+    let out = ""
+    for field in DAYS..=MINUTES {
+        let text = e.text_in(field)
+        let mark = if field == e.focus { "*" } else { "" }
+        out.push(if text == "" { "-$mark " } else { "$text$mark " })
+    }
+    std.text.trim(out)
+}
+
+test "a duration is typed as one sequence" {
+    let expected: [(str, str, u32); 12] = [
+        ("3", "- 3* -", 180), ("d3", "3* - -", 4320), ("j3", "3* - -", 4320), ("m30", "- - 30*", 30),
+        ("3h30", "- 3 30*", 210), ("30m", "- - 30*", 30), ("2j4h30", "2 4 30*", 3150), ("d3h4m30", "3 4 30*", 4590),
+        ("3m30", "- 3 30*", 210), ("(h\"à", "- 5 30*", 330), ("D2H4", "2 4* -", 3120), ("3>30", "- 3 30*", 210),
+    ]
+    for x in expected {
+        let e = typing(x.0)
+        assert fields(e) == x.1
+        assert e.typed_minutes() == x.2
+    }
+}
+
+test "typing over a duration changes the numbers one after the other" {
+    let e = typing("3h30")
+    e.click_field(HOURS)
+    keys(mut e, "2h")
+    assert fields(e) == "- 2 30*"
+    keys(mut e, "45")
+    assert fields(e) == "- 2 45*"
+    e.click_field(HOURS)
+    keys(mut e, "4")
+    assert fields(e) == "- 4* 45"
+}
+
+test "a number typed over the hours becomes minutes with its letter" {
+    let e = typing("3h30")
+    e.click_field(HOURS)
+    keys(mut e, "20m")
+    assert fields(e) == "- - 20*"
+}
+
+test "erasing goes back one digit, then to the number before" {
+    let e = typing("3h30")
+    keys(mut e, "<")
+    assert fields(e) == "- 3 3*"
+    keys(mut e, "5")
+    assert fields(e) == "- 3 35*"
+    keys(mut e, "<<")
+    assert fields(e) == "- 3 -*"
+    keys(mut e, "<")
+    assert fields(e) == "- 3* -"
+    assert e.selected
+    keys(mut e, "<<")
+    assert fields(e) == "- -* -"
+    assert e.press(.Erase, lines()) == .Ignored
+}
+
+test "a field takes three digits, and only digits or unit letters" {
+    let e = typing("123")
+    assert e.press(.Text { typed: "4" }, lines()) == .Refused
+    assert e.press(.Text { typed: "x" }, lines()) == .Refused
+    assert fields(e) == "- 123* -"
+}
+
+test "Enter starts what was typed, and refuses an empty duration" {
+    assert entered("3h30") == .Choose { event: .Add { minutes: 210 } }
+    assert entered("d999") == .Choose { event: .Add { minutes: MAX_MINUTES } }
+    assert entered("") == .Refused
+    assert entered("0") == .Refused
+}
+
+test "a typed duration wins over the line under the mouse, not over one chosen with the arrows" {
+    let e = typing("3")
+    e.hover(.Some(.Quit))
+    assert e.press(.Enter, lines()) == .Choose { event: .Add { minutes: 180 } }
+    let _ = e.press(.Up, lines())
+    assert e.line == .Some(.ToggleLogin)
+    assert e.press(.Enter, lines()) == .Choose { event: .ToggleLogin }
+    e.hover(.Some(.Quit))
+    assert e.press(.Enter, lines()) == .Choose { event: .Add { minutes: 180 } }
+    let empty = Entry {}
+    empty.hover(.Some(.ToggleScreen))
+    assert empty.press(.Enter, lines()) == .Choose { event: .ToggleScreen }
+}
+
+test "the arrows go round through the fields" {
+    let e = Entry {}
+    let _ = e.press(.Up, lines())
+    assert e.line == .Some(.Quit)
+    let _ = e.press(.Down, lines())
+    assert e.line == .None
+    let _ = e.press(.Down, lines())
+    assert e.line == .Some(.Add { minutes: 30 })
+    let _ = e.press(.Up, lines())
+    assert e.line == .None
+    assert e.press(.Enter, lines()) == .Refused
+}
+
+test "typing after the arrows starts a new duration" {
+    let e = typing("3h30")
+    let _ = e.press(.Down, lines())
+    assert fields(e) == "- 3* 30"
+    assert e.press(.Text { typed: "x" }, lines()) == .Refused
+    assert e.chosen
+    keys(mut e, "2")
+    assert fields(e) == "- 2* -"
+    assert e.line == .None
+}
+
+test "Tab after the arrows changes one field only" {
+    let e = typing("3h30")
+    let _ = e.press(.Down, lines())
+    keys(mut e, ">15")
+    assert fields(e) == "- 3 15*"
+    assert e.press(.Enter, lines()) == .Choose { event: .Add { minutes: 195 } }
+}
+
+test "ticking an option keeps the duration, ready to start" {
+    let e = typing("3h30")
+    let _ = e.press(.Down, lines())
+    let _ = e.press(.Down, lines())
+    assert e.press(.Enter, lines()) == .Choose { event: .ToggleScreen }
+    e.after_option()
+    assert e.press(.Enter, lines()) == .Choose { event: .Add { minutes: 210 } }
+}
+
+test "a line that goes away is no longer highlighted nor run" {
+    let e = Entry {}
+    let _ = e.press(.Down, lines())
+    let running: Vec<Event> = [Event.Stop, Event.ToggleScreen, Event.ToggleLogin, Event.Quit]
+    assert e.press(.Enter, running) == .Refused
+    e.keep_line(running)
+    assert e.line == .None
+    assert e.press(.StopKey, running) == .Choose { event: .Stop }
+    assert e.press(.StopKey, lines()) == .Refused
+    assert e.press(.QuitKey, lines()) == .Choose { event: .Quit }
+    assert e.press(.Escape, lines()) == .Close
+}
+
+test "the button repeats the duration as understood" {
+    assert typing("").button_text(false, .English) == "Start"
+    assert typing("3h30").button_text(false, .English) == "Start 3h 30m"
+    assert typing("3h30").button_text(true, .French) == "Ajouter 3 h 30"
+    assert typing("d40").button_text(false, .English) == "Start 30d (maximum)"
+}

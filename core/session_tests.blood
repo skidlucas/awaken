@@ -40,12 +40,21 @@ test "the session ends on time and only once" {
     assert title(s, at(31), .English) == ""
 }
 
-test "a Mac put to sleep by hand wakes up with the right time left" {
+test "a computer put to sleep by hand wakes up with the right time left" {
     let s = started(120)
     assert step(mut s, .Tick, at(90), PLUGGED).len() == 0
     assert title(s, at(90), .English) == "30m"
     let late = started(120)
     assert step(mut late, .Tick, at(600), PLUGGED) == [Action.Release]
+}
+
+test "waking up asks again for the time left, unless the session is over" {
+    let s = started(120)
+    assert step(mut s, .Resume, at(90), PLUGGED) == [Action.Hold { seconds: 1800, keep_screen: false }]
+    assert step(mut s, .Resume, at(600), PLUGGED) == [Action.Release]
+    assert step(mut s, .Resume, at(601), PLUGGED).len() == 0
+    let drained = started(120)
+    assert step(mut drained, .Resume, at(90), LOW) == [Action.Release, Action.Beep]
 }
 
 test "adding time to a session that ended while the menu was open starts a new one" {
@@ -74,7 +83,7 @@ test "a low battery is announced before a session is asked for" {
     assert !s.warns()
 }
 
-test "a refusal is forgotten once the Mac is charging" {
+test "a refusal is forgotten once the computer is charging" {
     let s = State {}
     let _ = step(mut s, .Add { minutes: 30 }, at(0), LOW)
     assert next_wake(s, at(0)) == .Some(std.time.Duration { ns: MINUTE_NS })
@@ -84,7 +93,7 @@ test "a refusal is forgotten once the Mac is charging" {
     assert next_wake(s, at(1)) == .None
 }
 
-test "a session ended by the battery is told until it is seen on a charged Mac" {
+test "a session ended by the battery is told until it is seen on a charged computer" {
     let s = started(60)
     let _ = step(mut s, .Tick, at(2), LOW)
     let _ = step(mut s, .MenuClosed, at(3), LOW)

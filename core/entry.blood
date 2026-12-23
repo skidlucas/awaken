@@ -1,0 +1,225 @@
+/// The three fields and the lines under them, for a system whose menus cannot hold fields: the app
+/// draws them and receives every key itself. The macOS menu applies the same rules in its own way.
+namespace awaken
+
+/// Enough for any useful number. Longer sessions than 30 days are shortened to 30 days.
+const FIELD_DIGITS: u64 = 3
+
+@derive(Eq, Show)
+pub enum Key { Text { typed: str }, Erase, Next, Previous, Up, Down, Enter, Escape, StopKey, QuitKey }
+
+@derive(Copy, Eq, Show)
+pub enum Pressed {
+    Changed,
+    /// Worth a beep.
+    Refused,
+    Ignored,
+    Choose { event: Event },
+    Close,
+}
+
+/// The cursor is always at the end of its field, unless the whole field is selected.
+@derive(Eq, Show)
+pub struct Entry {
+    days: str = ""
+    hours: str = ""
+    minutes: str = ""
+    focus: i64 = HOURS
+    selected: bool = true
+    /// Everything typed since the opening. `None` once the user has clicked, erased or moved
+    /// elsewhere: from then on, a letter only moves to its field.
+    sequence: Option<str> = .Some("")
+    /// The highlighted line, told by what it does: lines come and go while the menu is open.
+    line: Option<Event> = .None
+    /// The arrows chose the line, so Enter runs it even with a duration typed. A line the mouse
+    /// happens to be on only runs without one.
+    chosen: bool = false
+    /// The arrows were used: typing again starts a new duration.
+    restart: bool = false
+}
+
+pub fn Entry.typed_minutes(e: Entry) -> u32 {
+    to_minutes(field_number(e, DAYS), field_number(e, HOURS), field_number(e, MINUTES))
+}
+
+pub fn Entry.text_in(e: Entry, field: i64) -> str {
+    if field == DAYS { e.days.clone() } else if field == HOURS { e.hours.clone() } else { e.minutes.clone() }
+}
+
+/// The button repeats the duration as understood.
+pub fn Entry.button_text(e: Entry, running: bool, l: Language) -> str {
+    let t = texts(l)
+    let verb = if running { t.add } else { t.start }
+    let minutes = e.typed_minutes()
+    if minutes == 0 { verb }
+    else if minutes == MAX_MINUTES { "$verb ${exact_label(minutes, l)} (maximum)" }
+    else { "$verb ${exact_label(minutes, l)}" }
+}
+
+/// `lines` are those that can be chosen now, from top to bottom.
+pub fn Entry.press(mut e: Entry, key: Key, lines: Vec<Event>) -> Pressed {
+    match key {
+        .Text { typed } => type_text(mut e, typed)
+        .Erase => erase(mut e)
+        .Next => { focus_on(mut e, if e.focus == MINUTES { DAYS } else { e.focus + 1 }); .Changed }
+        .Previous => { focus_on(mut e, if e.focus == DAYS { MINUTES } else { e.focus - 1 }); .Changed }
+        .Down => { move_line(mut e, lines, 1); .Changed }
+        .Up => { move_line(mut e, lines, -1); .Changed }
+        .Enter => {
+            let minutes = e.typed_minutes()
+            if e.line is .Some(event) { if (e.chosen || minutes == 0) && lines.contains(event) { return .Choose { event } } }
+            e.submit()
+        }
+        .Escape => .Close
+        .StopKey => if lines.contains(Event.Stop) { .Choose { event: .Stop } } else { .Refused }
+        .QuitKey => .Choose { event: .Quit }
+    }
+}
+
+/// The button, or Enter in the fields.
+pub fn Entry.submit(e: Entry) -> Pressed {
+    let minutes = e.typed_minutes()
+    if minutes == 0 { .Refused } else { .Choose { event: .Add { minutes } } }
+}
+
+/// Selects everything, so typing replaces what the field holds wherever the click lands.
+pub fn Entry.click_field(mut e: Entry, field: i64) {
+    forget_line(mut e)
+    e.sequence = .None
+    focus_on(mut e, field)
+}
+
+/// The mouse reached another line, or left them all.
+pub fn Entry.hover(mut e: Entry, line: Option<Event>) {
+    e.line = line
+    e.chosen = false
+}
+
+/// After an option was ticked with a duration typed: the duration stays, ready to start.
+pub fn Entry.after_option(mut e: Entry) { e.click_field(HOURS) }
+
+/// Drops the highlight when its line is gone.
+pub fn Entry.keep_line(mut e: Entry, lines: Vec<Event>) {
+    if e.line is .Some(event) { if !lines.contains(event) { e.hover(.None) } }
+}
+
+priv fn type_text(mut e: Entry, typed: str) -> Pressed {
+    let key = read_typed(typed)
+    if key is .Refused { return .Refused }
+    if e.restart {
+        // Tab went on to another field, to change only that one.
+        let alone = e.focus != HOURS
+        forget_line(mut e)
+        if alone { e.sequence = .None } else { e = Entry {} }
+    }
+    let current = e.text_in(e.focus)
+    let replacing = e.selected && current != ""
+    let after_number = !e.selected && current != ""
+    let ongoing: Option<str> = if e.sequence is .Some(s) {
+        if read_sequence(s).focus == e.focus { .Some(s.clone()) } else { .None }
+    } else { .None }
+    match key {
+        .Digits { text: digits } => {
+            let kept = if replacing { "" } else { current.clone() }
+            if kept.len() + digits.len() > FIELD_DIGITS { return .Refused }
+            // The fields then look as if nothing had been typed yet, or just a number.
+            let before: Option<str> = if ongoing is .None && only_hours(e) { .Some(kept.clone()) } else { ongoing }
+            if before is .Some(b) { show_sequence(mut e, "$b$digits") } else { e.sequence = .None }
+            set_text(mut e, e.focus, "$kept$digits")
+            e.selected = false
+            .Changed
+        }
+        .Letter { text: letter } => {
+            // `30m` typed over 3 h 30: the number replaced the hours, but its letter says it is not hours.
+            let names_number = after_number && e.focus == HOURS && unit_of(letter) != HOURS && field_number(e, DAYS) == 0
+            let before: Option<str> = if ongoing is .None && (only_hours(e) || names_number) { .Some(current) } else { ongoing }
+            if before is .Some(b) {
+                show_sequence(mut e, "$b$letter")
+                focus_on(mut e, read_sequence("$b$letter").focus)
+            } else {
+                e.sequence = .None
+                // After a number, a letter ends it: `2h30` typed over 3 h 30 goes on to the minutes.
+                focus_on(mut e, if after_number && unit_of(letter) == e.focus { after(letter) } else { unit_of(letter) })
+            }
+            .Changed
+        }
+        .Refused => .Refused
+    }
+}
+
+priv fn erase(mut e: Entry) -> Pressed {
+    let current = e.text_in(e.focus)
+    if current == "" {
+        // Erasing in an empty field goes back to the number before it, selected.
+        let field = e.focus - 1
+        while field >= DAYS {
+            if field_number(e, field) > 0 { e.click_field(field); return .Changed }
+            field -= 1
+        }
+        return .Ignored
+    }
+    e.sequence = if !e.selected || current.len() == 1 { without_last_digit(e) } else { .None }
+    forget_line(mut e)
+    set_text(mut e, e.focus, if e.selected { "" } else { drop_digit(current) ?? "" })
+    e.selected = false
+    .Changed
+}
+
+/// What was typed, minus the digit being erased, if it still says what the fields will show.
+priv fn without_last_digit(e: Entry) -> Option<str> {
+    let .Some(s) = e.sequence else { return .None }
+    if read_sequence(s).focus != e.focus { return .None }
+    let .Some(kept) = drop_digit(s) else { return .None }
+    let r = read_sequence(kept)
+    if kept == "" || r.focus != e.focus { return .None }
+    for field in DAYS..=MINUTES {
+        if field != e.focus && number_in_field(r, field) != field_number(e, field) { return .None }
+    }
+    .Some(kept)
+}
+
+/// Goes round through the fields, which come before the first line.
+priv fn move_line(mut e: Entry, lines: Vec<Event>, by: i64) {
+    let stops = lines.len().to_i64() + 1
+    let at: i64 = 0
+    if e.line is .Some(event) {
+        for i in 0..lines.len() { if lines[i] == event { at = i.to_i64() + 1 } }
+    }
+    let next = (at + by + stops) % stops
+    e.line = if next == 0 { .None } else { .Some(lines[(next - 1).to_u64()]) }
+    e.chosen = next != 0
+    e.restart = true
+    e.sequence = .None
+    focus_on(mut e, HOURS)
+}
+
+priv fn forget_line(mut e: Entry) {
+    if e.chosen { e.line = .None }
+    e.chosen = false
+    e.restart = false
+}
+
+priv fn focus_on(mut e: Entry, field: i64) {
+    e.focus = field
+    e.selected = true
+}
+
+priv fn show_sequence(mut e: Entry, sequence: str) {
+    let r = read_sequence(sequence)
+    e.days = r.days.clone()
+    e.hours = r.hours.clone()
+    e.minutes = r.minutes.clone()
+    e.sequence = .Some(sequence.clone())
+}
+
+priv fn only_hours(e: Entry) -> bool {
+    e.focus == HOURS && field_number(e, DAYS) == 0 && field_number(e, MINUTES) == 0
+}
+
+priv fn field_number(e: Entry, field: i64) -> u32 {
+    try { std.text.parse_u64(e.text_in(field))?.to_u32() } catch { std.Malformed { .. } | std.Overflow { .. } => 0 }
+}
+
+priv fn set_text(mut e: Entry, field: i64, text: str) {
+    if field == DAYS { e.days = text.clone() } else if field == HOURS { e.hours = text.clone() } else { e.minutes = text.clone() }
+}

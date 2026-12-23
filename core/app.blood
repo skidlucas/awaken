@@ -45,11 +45,11 @@ pub fn run(dir: str) needs { MenuBar, Power, BatteryHost, LoginItem, LanguageHos
     }
 }
 
-/// Asks for the new hold before dropping the old one, so the Mac is never free to sleep in between.
-/// When macOS refuses, the session ends: the menu must not promise an awake Mac.
+/// Asks for the new hold before dropping the old one, so the computer is never free to sleep in between.
+/// When the system refuses, the session ends: the menu must not promise an awake computer.
 priv fn replace_hold(mut held: Option<Hold>, mut s: State, seconds: u64, keep_screen: bool) needs { Power, MenuBar, std.sys.Stdio } {
     let next: Option<Hold> = try { .Some(Power.hold(seconds, keep_screen)?) } catch {
-        PowerError { code } => { log("macOS refused to stay awake ($code)"); MenuBar.beep(); .None }
+        PowerError { code } => { log("the system refused to stay awake ($code)"); MenuBar.beep(); .None }
     }
     release(mut held)
     held = next
