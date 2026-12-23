@@ -18,6 +18,8 @@ Built in WSL and run on one PC: Windows 11 Pro (build 26300), one 2560 × 1440 s
 | ✅ | Click on a ready-made duration | One request, for the system only |
 | ✅ | "Keep screen on" during a session | One request more, for the screen. Gone when unticked. The setting is saved, and read again after a restart |
 | ✅ | "Open at login", ticked then unticked | The registry value appears, then goes |
+| ✅ | Windows key, "awaken", Enter, app not running | It starts and opens nothing |
+| ✅ | The same while it runs, without and with a session | The menu opens in front and the next digit goes into the hours. Still a single process, and the session goes on. The menu also opens when the running app was started as administrator |
 | ✅ | `Ctrl+S`, `Ctrl+Q`, "Quit" | Work. No icon is left behind after quitting |
 
 **With messages sent straight to the window:**
@@ -38,9 +40,10 @@ Built in WSL and run on one PC: Windows 11 Pro (build 26300), one 2560 × 1440 s
 | | Point | Result |
 |---|---|---|
 | ✅ | App killed during a session | Windows drops the request |
-| ✅ | Second launch | It stops by itself |
+| ✅ | Installing twice, or over a shortcut made by hand with the same name | A single shortcut in the Start menu, with nothing left of the old one |
+| ✅ | Icon | Windows gives the eye of `awaken.ico` for the app and for the shortcut |
 | ✅ | CPU and memory | 0.0003% of one core when idle (1 minute), 0.001% in session (10 minutes, goal: under 0.1%). 4.7 MB of its own memory |
-| ✅ | Size and dependencies | 0.5 MB, only libraries which come with Windows |
+| ✅ | Size and dependencies | 0.6 MB, only libraries which come with Windows |
 | ✅ | English, light theme, 150%, low battery | Seen in a throwaway variant which forces them |
 | ✅ | Warning icon | Only drawn to a picture |
 
@@ -50,7 +53,7 @@ Built in WSL and run on one PC: Windows 11 Pro (build 26300), one 2560 × 1440 s
 - ⚠️ **Putting the PC to sleep by hand, then waking it** during a session.
 - ⚠️ **Opening at a real login.**
 - ⚠️ **Stopping at 10% battery.** Only tested with a fake battery.
-- ⚠️ **Restarting Explorer, several screens, Windows 10, opening the menu from the keyboard.**
+- ⚠️ **Restarting Explorer, several screens, Windows 10, reaching the eye with the keyboard.**
 - ⚠️ **The tools installed by `pacman`**, as the README says: the same versions were used from a separate folder.
 
 ### What differs from the Mac

@@ -62,7 +62,7 @@ You need 64-bit Windows 10 or 11 (only 11 was tested), a processor with AVX2, an
    ./windows/build.sh --install
    ```
 
-3. Start `%LOCALAPPDATA%\Programs\awaken\awaken.exe`.
+3. Press the Windows key, type "awaken" and press Enter. Opening it again while it runs opens its menu.
 
 Windows 11 hides new icons behind the arrow `^`: drag the eye next to the clock to always see it. To have it back every time you log in, tick "Open at login" in the menu.
 
@@ -86,7 +86,7 @@ The menu opens on the hours field: type a duration, then press Return.
 
 ## Uninstall
 
-Untick "Open at login" and quit the app. On Windows, delete `%LOCALAPPDATA%\Programs\awaken` and `%APPDATA%\awaken`. On a Mac:
+Untick "Open at login" and quit the app. On Windows, delete `%LOCALAPPDATA%\Programs\awaken`, `%APPDATA%\awaken` and the shortcut `%APPDATA%\Microsoft\Windows\Start Menu\Programs\awaken.lnk`. On a Mac:
 
 ```sh
 rm -rf ~/Applications/awaken.app ~/Library/Application\ Support/awaken

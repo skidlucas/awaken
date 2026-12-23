@@ -9,6 +9,7 @@ pub const CLASS: str = "awaken.menu"
 pub const ICON_MESSAGE: u32 = 0x8001
 pub const NEWS: u32 = 0x8002
 pub const QUIT_MESSAGE: u32 = 0x8003
+pub const OPEN_MESSAGE: u32 = 0x8004
 
 const NEWS_LEFT: u64 = 1
 const NEWS_WOKE: u64 = 2
@@ -103,8 +104,8 @@ priv fn open_ui() -> std.sync.Shared<std.sync.Mutex<Ui>> needs { Win } {
     // DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND: Windows 10 ignores it.
     let round: u32 = 2
     let _ = Win.set_frame(hwnd, 33, mut round, 4)
-    // Explorer runs with fewer rights than an app started as administrator.
-    for m in [explorer_started(), ICON_MESSAGE] { let _ = Win.let_through(hwnd, m, 1, 0) }
+    // Explorer, and awaken opened again, may have fewer rights than an app started as administrator.
+    for m in [explorer_started(), ICON_MESSAGE, OPEN_MESSAGE] { let _ = Win.let_through(hwnd, m, 1, 0) }
     let view = awaken.MenuView { until: .None, keep_screen: false, notice: .None, can_start: true }
     std.sync.Shared.new_mutex<Ui>(Ui { hwnd, view, layout: Layout { items: [], w: 0, h: 0 }, pending: [] })
 }
@@ -147,6 +148,7 @@ priv fn Ui.handle(mut u: Ui, m: Msg) needs { Win } {
     if m.message == ICON_MESSAGE { u.icon_event((m.l & 0xFFFF).to_u64()); return }
     if m.message == NEWS { u.news(m.w); return }
     if m.message == QUIT_MESSAGE { u.choose(.Quit); return }
+    if m.message == OPEN_MESSAGE { if u.visible { u.come_forward() } else { u.open() }; return }
     if u.visible {
         if m.message == WM_KEYDOWN {
             if special_key(m.w) is .Some(key) { u.press(key); return }
@@ -259,10 +261,14 @@ priv fn Ui.open(mut u: Ui) needs { Win } {
     u.opened_at = Win.ticks()
     u.arrange()
     let _ = Win.show(u.hwnd, 5)
-    let _ = Win.set_foreground(u.hwnd)
-    let _ = Win.set_focus(u.hwnd)
+    u.come_forward()
     // The battery may have changed without Windows telling.
     u.pending.push(.Tick)
+}
+
+priv fn Ui.come_forward(u: Ui) needs { Win } {
+    let _ = Win.set_foreground(u.hwnd)
+    let _ = Win.set_focus(u.hwnd)
 }
 
 priv fn Ui.close(mut u: Ui) needs { Win } {

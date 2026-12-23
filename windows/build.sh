@@ -1,5 +1,6 @@
 #!/bin/sh
-# Builds build/awaken.exe from Linux or WSL. With --install, copies it to the Windows account.
+# Builds build/awaken.exe from Linux or WSL. With --install, copies it to the Windows account and adds it to the
+# Start menu.
 #
 # Blood has no Linux to Windows build of its own: it only gives the LLVM code, which is compiled and
 # linked here with the free MinGW-w64 libraries. Nothing from Microsoft's SDK is needed.
@@ -63,5 +64,14 @@ if [ "${1:-}" = "--install" ]; then
         done
     fi
     cp "$OLDPWD/$OUT" "$DEST/awaken.exe"
-    echo "Installed in $HOME_WIN\\Programs\\awaken\\awaken.exe"
+    # A shortcut opened again keeps what it had, so an older one goes first.
+    powershell.exe -NoProfile -Command '
+        $ErrorActionPreference = "Stop"
+        $path = [Environment]::GetFolderPath("Programs") + "\awaken.lnk"
+        if (Test-Path $path) { Remove-Item $path }
+        $link = (New-Object -ComObject WScript.Shell).CreateShortcut($path)
+        $link.TargetPath = "$env:LOCALAPPDATA\Programs\awaken\awaken.exe"
+        $link.WorkingDirectory = "$env:LOCALAPPDATA\Programs\awaken"
+        $link.Save()'
+    echo "Installed in $HOME_WIN\\Programs\\awaken\\awaken.exe, and in the Start menu"
 fi

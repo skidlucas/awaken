@@ -5,9 +5,9 @@ const ALREADY_EXISTS: u32 = 183
 pub fn main() needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdio } {
     provide { Win } {
         // What `build.sh --install` calls before it replaces the app.
-        if std.os.args().contains("--quit") { ask_to_quit(); return }
+        if std.os.args().contains("--quit") { ask(QUIT_MESSAGE); return }
         let alone = Win.mutex(0, 0, wide("Local\\awaken"))
-        if alone == 0 || Win.error() == ALREADY_EXISTS { return }
+        if alone == 0 || Win.error() == ALREADY_EXISTS { ask(OPEN_MESSAGE); return }
         let settings = std.sys.Env.var("APPDATA") ?? "."
         provide { WindowsMenuBar, WindowsPower, WindowsBatteryHost, WindowsLoginItem, WindowsLanguageHost } {
             awaken.run("$settings/awaken")
@@ -15,7 +15,13 @@ pub fn main() needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdio } {
     }
 }
 
-priv fn ask_to_quit() needs { Win } {
+/// Asks the app already running, if any.
+priv fn ask(message: u32) needs { Win } {
     let running = Win.find(wide(CLASS), 0)
-    if running != 0 { let _ = Win.post(running, QUIT_MESSAGE, 0, 0) }
+    if running == 0 { return }
+    // Only a program the user has just started may come to the front: this passes that right on.
+    let process: u32 = 0
+    let _ = Win.window_process(running, mut process)
+    let _ = Win.let_come_forward(process)
+    let _ = Win.post(running, message, 0, 0)
 }
