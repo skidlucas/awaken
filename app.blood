@@ -13,8 +13,9 @@ pub fn run(dir: str) needs { MenuBar, Power, BatteryHost, LoginItem, std.sys.Clo
             MenuBar.set_title(t.0, t.1)
             shown_title = .Some(t)
         }
-        let zone_at = if s.until is .Some(end) { end } else { now }
-        let m = menu_view(s, now, std.sys.Clock.zone_offset(zone_at) ?? 0)
+        let zone = std.sys.Clock.zone_offset(now) ?? 0
+        let end_zone = if s.until is .Some(end) { std.sys.Clock.zone_offset(end) ?? 0 } else { zone }
+        let m = menu_view(s, now, zone, end_zone)
         if shown_menu != .Some(m.clone()) {
             MenuBar.set_menu(m)
             shown_menu = .Some(m)

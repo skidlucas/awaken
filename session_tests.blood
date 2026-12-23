@@ -58,17 +58,17 @@ test "a low battery stops the session and explains why" {
     let s = started(60)
     assert step(mut s, .Tick, at(1), OK).len() == 0
     assert step(mut s, .Tick, at(2), LOW) == [Action.Release, Action.Beep]
-    assert menu_view(s, at(2), 0).notice == .Some("Batterie : branche, puis relance")
+    assert menu_view(s, at(2), 0, 0).notice == .Some("Batterie : branche, puis relance")
     assert step(mut s, .Add { minutes: 30 }, at(3), LOW) == [Action.Beep]
     assert title(s, at(3)) == ""
     assert step(mut s, .Add { minutes: 30 }, at(4), PLUGGED).len() == 1
-    assert menu_view(s, at(4), 0).notice == .None
+    assert menu_view(s, at(4), 0, 0).notice == .None
 }
 
 test "a low battery is announced before a session is asked for" {
     let s = State {}
     assert step(mut s, .Tick, at(0), LOW).len() == 0
-    assert menu_view(s, at(0), 0).notice == .Some("Batterie faible : branche le Mac")
+    assert menu_view(s, at(0), 0, 0).notice == .Some("Batterie faible : branche le Mac")
     assert !s.warns()
 }
 
@@ -89,11 +89,11 @@ test "a session ended by the battery is told until it is seen on a charged Mac" 
     assert s.warns()
     let _ = step(mut s, .Tick, at(4), PLUGGED)
     assert s.warns()
-    assert menu_view(s, at(4), 0).notice == .Some("Arrêté par la batterie : relance")
-    assert menu_view(s, at(4), 0).can_start
+    assert menu_view(s, at(4), 0, 0).notice == .Some("Arrêté par la batterie : relance")
+    assert menu_view(s, at(4), 0, 0).can_start
     assert next_wake(s, at(4)) == .None
     let _ = step(mut s, .MenuClosed, at(5), PLUGGED)
-    assert menu_view(s, at(5), 0).notice == .None
+    assert menu_view(s, at(5), 0, 0).notice == .None
     assert !s.warns()
 }
 
@@ -133,8 +133,16 @@ test "wakes once a minute during a session and never without one" {
 }
 
 test "the end is written in local time" {
-    assert menu_view(started(60), at(0), 3600).until == .Some("Éveillé jusqu’à 16:05")
-    assert menu_view(started(3120), at(0), 3600).until == .Some("Éveillé jusqu’à jeudi 19:05")
-    assert menu_view(started(540), at(0), 3600).until == .Some("Éveillé jusqu’à demain 00:05")
-    assert menu_view(started(14_400), at(0), 3600).until == .Some("Éveillé jusqu’au 01/01 à 15:05")
+    assert menu_view(started(60), at(0), 3600, 3600).until == .Some("Éveillé jusqu’à 16:05")
+    assert menu_view(started(3120), at(0), 3600, 3600).until == .Some("Éveillé jusqu’à jeudi 19:05")
+    assert menu_view(started(540), at(0), 3600, 3600).until == .Some("Éveillé jusqu’à demain 00:05")
+    assert menu_view(started(14_400), at(0), 3600, 3600).until == .Some("Éveillé jusqu’au 01/01 à 15:05")
+}
+
+test "tomorrow is told across a clock change" {
+    let s = State {}
+    // 23:30 in winter time; 4 h later it is 04:30 in summer time.
+    let now = std.time.Timestamp { ns: 1_774_737_000 * 1_000_000_000 }
+    let _ = step(mut s, .Add { minutes: 240 }, now, PLUGGED)
+    assert menu_view(s, now, 3600, 7200).until == .Some("Éveillé jusqu’à demain 04:30")
 }

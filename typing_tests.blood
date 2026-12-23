@@ -80,3 +80,12 @@ test "a digit never moves the cursor to another field" {
         assert read_sequence("${seq}55").focus == read_sequence(seq).focus
     }
 }
+
+test "erasing the last digit goes back one key" {
+    assert drop_digit("2j31") == .Some("2j3")
+    assert drop_digit("3") == .Some("")
+    assert drop_digit("30m") == .None
+    assert drop_digit("") == .None
+    assert number_in_field(read_sequence("2j3"), DAYS) == 2
+    assert number_in_field(read_sequence("2j3"), MINUTES) == 0
+}

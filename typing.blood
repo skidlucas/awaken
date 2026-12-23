@@ -67,6 +67,19 @@ priv fn number_first_end(parts: Vec<str>) -> u64 {
     i
 }
 
+/// `None` when the last key was not a digit.
+pub fn drop_digit(seq: str) -> Option<str> {
+    if seq == "" || !is_digit(std.text.byte(seq, seq.len() - 1)) { return .None }
+    let kept = ""
+    for i in 0..seq.len() - 1 { std.text.push_scalar(mut kept, std.text.byte(seq, i).to_u32()) }
+    .Some(kept)
+}
+
+pub fn number_in_field(r: Reading, field: i64) -> u32 {
+    let text = if field == DAYS { r.days.clone() } else if field == HOURS { r.hours.clone() } else { r.minutes.clone() }
+    try { std.text.parse_u64(text)?.to_u32() } catch { std.Malformed { .. } => 0, std.Overflow { .. } => 0 }
+}
+
 /// Where the cursor goes once a number has received its letter.
 pub fn after(letter: str) -> i64 { if unit_of(letter) == DAYS { HOURS } else { MINUTES } }
 

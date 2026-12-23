@@ -114,11 +114,11 @@ priv fn open_bar() -> Bar needs { Mac } {
     Mac.set_menu(item, menu)
     Mac.observe(Mac.default_center(Mac.center_cls()), target, Mac.sel(c"menuEnded:"), ns(c"NSMenuDidEndTrackingNotification"), menu)
 
-    if Mac.power_changes(Mac.power_changed_cb(), .None) is .Some(source) {
-        Mac.add_source(Mac.main_loop(), source, ns(c"kCFRunLoopDefaultMode"))
-    }
-
     let (row, row_button) = open_row(target)
+    if Mac.power_changes(Mac.power_changed_cb(), .Some(row)) is .Some(source) {
+        // The common modes include the one an open menu runs in.
+        Mac.add_source(Mac.main_loop(), source, ns(c"kCFRunLoopCommonModes"))
+    }
     let row_item = new_item("", target, PICK_ROW)
     Mac.set_view(row_item, row)
     Bar { app, button, menu, target, row_item, row, row_button }
@@ -262,7 +262,21 @@ priv fn post_pick(tag: i64) needs { Mac } {
 }
 
 /// Called by macOS when the Mac is plugged in or out, and as the battery level changes.
-@c_fn("awaken_power_changed") pub fn power_changed(_context: Option<Obj>) { provide { Mac } { post_pick(POWER_CHANGED) } }
+/// The menu cannot change while open: it is closed and opened again when it no longer tells the truth.
+@c_fn("awaken_power_changed") pub fn power_changed(row: Option<Obj>) {
+    provide { Mac } {
+        post_pick(POWER_CHANGED)
+        let .Some(line) = row else { return }
+        if Mac.window(line) is .None { return }
+        let .Some(button) = button_in(line) else { return }
+        let low = provide { BatteryHost.Mac } { BatteryHost.read().is_low() }
+        if low == (Mac.tag(button) == BLOCKED) { return }
+        let .Some(item) = Mac.enclosing_item(line) else { return }
+        let .Some(menu) = Mac.menu_of(item) else { return }
+        reopen_with_fields(menu)
+        Mac.cancel_tracking(menu)
+    }
+}
 
 @c_fn("awaken_pick") pub fn pick(_this: Obj, _cmd: Sel, item: Obj) {
     provide { Mac } {
@@ -457,7 +471,11 @@ priv fn accepts(field: Obj, editor: Obj, from: u64, replaced: u64, typed: Option
     let .Some(ns_typed) = typed else { return true }
     let .Some(row) = Mac.superview(field) else { return true }
     let text = Mac.utf8(ns_typed) ?? ""
-    if text == "" { Mac.set_identifier(row, .None); return true }
+    if text == "" {
+        let kept = without_last_digit(row, field, editor, from, replaced)
+        Mac.set_identifier(row, if kept is .Some(sequence) { .Some(ns_text(sequence)) } else { .None })
+        return true
+    }
     if (has_mark(row, LINE_CHOSEN) || has_mark(row, LINE_LEFT)) && !(read_typed(text) is .Refused) {
         // Typing again after the arrows starts a new duration.
         clear_fields(row)
@@ -494,6 +512,20 @@ priv fn accepts(field: Obj, editor: Obj, from: u64, replaced: u64, typed: Option
         .Refused => { Mac.beep() }
     }
     false
+}
+
+/// What was typed, minus the digit being erased, if it still says what the fields will show.
+priv fn without_last_digit(row: Obj, field: Obj, editor: Obj, from: u64, replaced: u64) -> Option<str> needs { Mac } {
+    let current = Mac.utf8(Mac.editor_text(editor)) ?? ""
+    if replaced != 1 || from + 1 != current.len() { return .None }
+    let .Some(sequence) = sequence_in(row, Mac.tag(field)) else { return .None }
+    let .Some(kept) = drop_digit(sequence) else { return .None }
+    let r = read_sequence(kept)
+    if kept == "" || r.focus != Mac.tag(field) { return .None }
+    for tag in DAYS..=MINUTES {
+        if tag != r.focus && number_in_field(r, tag) != field_value(row, tag) { return .None }
+    }
+    .Some(kept)
 }
 
 /// The fields then look as if a number had just been typed, or nothing, so typing goes on from there.
