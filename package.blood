@@ -22,7 +22,7 @@ Package {
             "setEnabled:", "removeAllItems", "addItem:", "separatorItem", "setView:", "enclosingMenuItem", "highlightedItem", "keyCode", "currentEvent",
             "defaultCenter", "addObserver:selector:name:object:", "object", "setKeyEquivalent:", "menu",
             "cancelTracking", "initWithFrame:", "setFrame:", "addSubview:", "setAutoresizingMask:", "viewWithTag:", "window",
-            "makeFirstResponder:", "setStringValue:", "integerValue", "setAlignment:", "setNextKeyView:",
+            "makeFirstResponder:", "setStringValue:", "integerValue", "stringValue", "UTF8String", "setAlignment:", "setNextKeyView:",
             "systemFontOfSize:", "setFont:", "labelWithString:", "buttonWithTitle:target:action:",
             "numberWithDouble:", "count", "objectAtIndex:", "objectForKey:", "isEqual:",
         ]

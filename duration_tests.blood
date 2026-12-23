@@ -33,3 +33,11 @@ test "labels round up to the minute" {
     assert label(std.time.Duration { ns: 44 * MINUTE_NS + 1 }) == "45 min"
     assert label(std.time.Duration { ns: 1 }) == "1 min"
 }
+
+test "the AZERTY top row types digits without Shift" {
+    assert azerty_to_digits("&é\"'(-è_çà") == "1234567890"
+    assert azerty_to_digits("&é\"'(§è!çà") == "1234567890"
+    assert azerty_to_digits("“”«»‘’") == "333344"
+    assert azerty_to_digits("120") == "120"
+    assert azerty_to_digits("1é") == "12"
+}

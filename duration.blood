@@ -30,3 +30,17 @@ pub fn label(remaining: std.time.Duration) -> str {
 priv fn minutes_left(remaining: std.time.Duration) -> i64 {
     if remaining.ns <= 0 { 0 } else { (remaining.ns - 1) / MINUTE_NS + 1 }
 }
+
+/// The digits an AZERTY top row stands for when typed without Shift, on Mac and PC keyboards.
+/// Quotes are listed straight and curly, because macOS may curl them while typing.
+const AZERTY_DIGITS: [(str, str); 18] = [
+    ("&", "1"), ("é", "2"), ("\"", "3"), ("“", "3"), ("”", "3"), ("«", "3"), ("»", "3"),
+    ("'", "4"), ("‘", "4"), ("’", "4"), ("(", "5"), ("§", "6"), ("-", "6"), ("è", "7"),
+    ("!", "8"), ("_", "8"), ("ç", "9"), ("à", "0"),
+]
+
+pub fn azerty_to_digits(typed: str) -> str {
+    let out = typed.clone()
+    for pair in AZERTY_DIGITS { out = std.text.replace(out, pair.0, pair.1) }
+    out
+}

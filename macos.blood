@@ -96,6 +96,8 @@ pub extern service Mac {
     @objc("window") fn window(view: Obj) -> Option<Obj>;
     @objc("makeFirstResponder:") fn make_first_responder(window: Obj, view: Obj) -> bool;
     @objc("setStringValue:") fn set_string(field: Obj, s: Obj);
+    @objc("stringValue") fn string_value(field: Obj) -> Obj;
+    @objc("UTF8String") fn utf8(s: Obj) -> Option<str>;
     @objc("integerValue") fn integer(field: Obj) -> i64;
     @objc("setAlignment:") fn set_alignment(field: Obj, a: i64);
     @objc("setNextKeyView:") fn set_next_key_view(view: Obj, next: Obj);
@@ -126,6 +128,7 @@ pub extern service Mac {
     @c_symbol("awaken_pick") fn pick_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> ()>;
     @c_symbol("awaken_pick_from_row") fn pick_from_row_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> ()>;
     @c_symbol("awaken_menu_ended") fn menu_ended_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> ()>;
+    @c_symbol("awaken_field_changed") fn field_changed_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> ()>;
     @c_symbol("awaken_row_moved") fn row_moved_cb() -> std.ffi.CFn<fn(Obj, Sel) -> ()>;
 }
 

@@ -74,6 +74,7 @@ priv fn open_bar() -> Bar needs { Mac } {
     let _ = Mac.add_action(target_cls, Mac.sel(c"pick:"), Mac.pick_cb(), c"v@:@")
     let _ = Mac.add_action(target_cls, Mac.sel(c"pickFromRow:"), Mac.pick_from_row_cb(), c"v@:@")
     let _ = Mac.add_action(target_cls, Mac.sel(c"menuEnded:"), Mac.menu_ended_cb(), c"v@:@")
+    let _ = Mac.add_action(target_cls, Mac.sel(c"fieldChanged:"), Mac.field_changed_cb(), c"v@:@")
     Mac.register_pair(target_cls)
     let target = Mac.init(Mac.alloc(target_cls))
 
@@ -97,9 +98,9 @@ priv fn open_row(target: Obj) -> (Obj, Obj) needs { Mac } {
     Mac.register_pair(row_cls)
     let row = Mac.init_frame(Mac.alloc(row_cls), Rect { x: 0.0, y: 0.0, w: ROW_WIDTH, h: ROW_HEIGHT })
 
-    let days = add_field(row, DAYS, 16.0, c"jours")
-    let hours = add_field(row, HOURS, 92.0, c"heures")
-    let minutes = add_field(row, MINUTES, 168.0, c"minutes")
+    let days = add_field(row, target, DAYS, 16.0, c"jours")
+    let hours = add_field(row, target, HOURS, 92.0, c"heures")
+    let minutes = add_field(row, target, MINUTES, 168.0, c"minutes")
     Mac.set_next_key_view(days, hours)
     Mac.set_next_key_view(hours, minutes)
     Mac.set_next_key_view(minutes, days)
@@ -117,11 +118,12 @@ priv fn add_right_aligned(row: Obj, view: Obj) needs { Mac } {
     Mac.add_subview(row, view)
 }
 
-priv fn add_field(row: Obj, tag: i64, x: f64, unit: std.ffi.CStr) -> Obj needs { Mac } {
+priv fn add_field(row: Obj, target: Obj, tag: i64, x: f64, unit: std.ffi.CStr) -> Obj needs { Mac } {
     let field = Mac.init_frame(Mac.alloc(Mac.field_cls()), Rect { x, y: 54.0, w: 66.0, h: 24.0 })
     Mac.set_tag(field, tag)
     Mac.set_alignment(field, 1)
     Mac.set_string(field, ns(c"0"))
+    Mac.observe(Mac.default_center(Mac.center_cls()), target, Mac.sel(c"fieldChanged:"), ns(c"NSControlTextDidChangeNotification"), field)
     add_right_aligned(row, field)
     let label = Mac.label(Mac.field_cls(), ns(unit))
     Mac.set_font(label, Mac.font(Mac.font_cls(), 10.0))
@@ -238,6 +240,16 @@ priv fn post_pick(tag: i64) needs { Mac } {
         let .Some(menu) = Mac.notification_object(notification) else { return }
         let on_row = if Mac.highlighted(menu) is .Some(item) { Mac.tag(item) == PICK_ROW } else { true }
         if on_row { post_pick(PICK_ROW) }
+    }
+}
+
+@c_fn("awaken_field_changed") pub fn field_changed(_this: Obj, _cmd: Sel, notification: Obj) {
+    provide { Mac } {
+        let .Some(field) = Mac.notification_object(notification) else { return }
+        let .Some(typed) = Mac.utf8(Mac.string_value(field)) else { return }
+        let digits = azerty_to_digits(typed)
+        // Writing the text back moves the cursor, so only do it when something was translated.
+        if digits != typed { Mac.set_string(field, ns_text(digits)) }
     }
 }
 

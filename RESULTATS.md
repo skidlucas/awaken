@@ -13,6 +13,7 @@ Ces essais portent sur des variantes de test construites hors du projet, avec le
 | | Point | Résultat |
 |---|---|---|
 | ✅ | Champs, Tab et Entrée, une fois les touches arrivées à l'app | 0 j / 2 h / 5 min donne une demande de 7500 s |
+| ✅ | Chiffres du haut d'un clavier AZERTY, sans Maj | Les dix touches donnent le bon chiffre, comme le pavé numérique |
 | ✅ | Échap après avoir tapé, Entrée à zéro | Aucune demande |
 | ✅ | Ajouter 1 jour | 93 899 s, toujours une seule demande |
 | ✅ | Bouton « Démarrer » | Ferme le menu et démarre |
@@ -24,7 +25,7 @@ Ces essais portent sur des variantes de test construites hors du projet, avec le
 | ✅ | CPU sur 10 minutes de session | 0,03 % en moyenne (objectif : moins de 0,1 %). Insomnia 0.1.0 au même moment : 41 %, défaut corrigé par son auteur en 0.2.0 |
 | ✅ | Mémoire pendant cette mesure | 78 Mo, contre 249 Mo pour Insomnia |
 | ✅ | Mémoire, environ 10 600 redessins | Stable à 83 Mo |
-| ✅ | Logique et boucle | 22 tests (`blood test`) |
+| ✅ | Logique et boucle | 23 tests (`blood test`) |
 
 ## À vérifier à la main
 
@@ -49,7 +50,6 @@ Ces essais portent sur des variantes de test construites hors du projet, avec le
 - Sans lien vers un symbole `blood_objc_try_*`, le binaire n'a pas la section `__objc_imageinfo` et macOS refuse toutes les méthodes.
 - Une méthode qui peut répondre `nil` doit renvoyer `Option<Obj>`, sinon l'app s'arrête.
 
-## Défauts connus
+## Défaut connu
 
-- ❌ **Clavier AZERTY sans Maj : les chiffres du haut donnent « é », « " »… et comptent pour 0.** Avec Maj ou le pavé numérique, ça marche. Correction possible : traduire ces touches en chiffres dans les champs.
 - Case « écran allumé » cochée pendant une session : 14 points de vide à droite des champs.
