@@ -36,8 +36,7 @@ Ces essais portent sur des variantes de test construites hors du projet, avec le
 
 - ✅ **Le Mac reste éveillé grâce à awaken** : le 23 décembre, écran verrouillé et éteint, awaken seul à demander l'éveil de 8 h 24 à 8 h 40 (veille réglée à 1 minute, `SleepDisabled` à 0), aucune mise en veille au journal. Pas de contre-essai sans awaken.
 - ✅ **Vrai clavier dans les champs** : confirmé le 23 décembre, pas besoin du plan B.
-- ✅ **⌘Q menu ouvert** : confirmé le 23 décembre.
-- ⚠️ **⌘S pour arrêter la session, menu ouvert.** Même mécanisme que ⌘Q, mais les touches ⌘ simulées n'atteignent pas le menu, donc pas testé.
+- ✅ **⌘Q et ⌘S menu ouvert** : confirmés le 23 décembre.
 - ⚠️ **Lancement à une vraie ouverture de session.** Le réglage est enregistré par macOS, la prochaine ouverture reste à voir.
 - ⚠️ **Arrêt à 10 % de batterie en conditions réelles.** Testé seulement avec une batterie factice. La notification de macOS au branchement n'a pas pu être déclenchée non plus.
 - ⚠️ **Mise en veille à la main puis réveil.** Testé seulement sur la logique. Le texte peut avoir jusqu'à une minute de retard au réveil.
