@@ -1,7 +1,7 @@
 namespace awaken
 
 /// Runs until the user quits. `dir` holds the settings.
-pub fn run(dir: str) needs { MenuBar, Power, BatteryHost, std.sys.Clock, std.sys.Fs, std.sys.Stdio } {
+pub fn run(dir: str) needs { MenuBar, Power, BatteryHost, LoginItem, std.sys.Clock, std.sys.Fs, std.sys.Stdio } {
     let s = State { keep_screen: Config.load(dir).keep_screen }
     let held: Option<Hold> = .None
     let shown_title: Option<str> = .None
@@ -25,6 +25,9 @@ pub fn run(dir: str) needs { MenuBar, Power, BatteryHost, std.sys.Clock, std.sys
                 .Exit => { return }
                 .SaveConfig => {
                     try { Config.save(Config { keep_screen: s.keep_screen }, dir)? } catch { std.sys.IoError { .. } => log("réglages non enregistrés") }
+                }
+                .ToggleLogin => {
+                    try { LoginItem.toggle()? } catch { LoginError { status } => log("lancement au démarrage inchangé ($status)") }
                 }
                 .Release => { release(mut held) }
                 .Hold { seconds, keep_screen } => { replace_hold(mut held, mut s, seconds, keep_screen) }

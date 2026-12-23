@@ -22,10 +22,13 @@ Package {
             "setEnabled:", "removeAllItems", "addItem:", "separatorItem", "setView:", "enclosingMenuItem", "highlightedItem", "itemWithTag:", "view", "keyCode", "currentEvent",
             "defaultCenter", "addObserver:selector:name:object:", "object", "setKeyEquivalent:", "menu",
             "cancelTracking", "initWithFrame:", "setFrame:", "addSubview:", "setAutoresizingMask:", "viewWithTag:", "window",
-            "makeFirstResponder:", "setStringValue:", "integerValue", "stringValue", "UTF8String", "setAlignment:", "setNextKeyView:",
+            "makeFirstResponder:", "setStringValue:", "integerValue", "UTF8String", "setAlignment:", "setNextKeyView:",
             "systemFontOfSize:", "setFont:", "labelWithString:", "buttonWithTitle:target:action:",
-            "numberWithDouble:", "count", "objectAtIndex:", "objectForKey:", "isEqual:",
+            "setPlaceholderString:", "selectText:", "superview", "setIdentifier:", "identifier", "cell",
+            "setSendsActionOnEndEditing:", "string", "insertText:replacementRange:", "setDelegate:",
+            "SMAppService", "mainAppService", "status", "registerAndReturnError:", "unregisterAndReturnError:",
+            "openSystemSettingsLoginItems", "numberWithDouble:", "count", "objectAtIndex:", "objectForKey:", "isEqual:",
         ]
-        macos: Link { frameworks: ["AppKit", "Foundation", "IOKit"] }
+        macos: Link { frameworks: ["AppKit", "Foundation", "IOKit", "ServiceManagement"] }
     }
 }

@@ -1,0 +1,37 @@
+namespace awaken
+
+// The three fields, by tag.
+pub const DAYS: i64 = 1
+pub const HOURS: i64 = 2
+pub const MINUTES: i64 = 3
+
+/// What a keystroke means inside a field.
+@derive(Eq, Show)
+pub enum Typed {
+    Digits { text: str },
+    /// The letter of a unit. `j` stands for « jours », as written under the field.
+    Unit { field: i64 },
+    Refused,
+}
+
+pub fn read_typed(typed: str) -> Typed {
+    if typed == "d" || typed == "D" || typed == "j" || typed == "J" { return .Unit { field: DAYS } }
+    if typed == "h" || typed == "H" { return .Unit { field: HOURS } }
+    if typed == "m" || typed == "M" { return .Unit { field: MINUTES } }
+    let digits = azerty_to_digits(typed)
+    if std.text.skip_bytes(digits, 0, |b: u8| { b >= 48 && b <= 57 }) == digits.len() { .Digits { text: digits } } else { .Refused }
+}
+
+/// The digits an AZERTY top row stands for when typed without Shift, on Mac and PC keyboards.
+/// Quotes are listed straight and curly, because macOS may curl them while typing.
+const AZERTY_DIGITS: [(str, str); 18] = [
+    ("&", "1"), ("é", "2"), ("\"", "3"), ("“", "3"), ("”", "3"), ("«", "3"), ("»", "3"),
+    ("'", "4"), ("‘", "4"), ("’", "4"), ("(", "5"), ("§", "6"), ("-", "6"), ("è", "7"),
+    ("!", "8"), ("_", "8"), ("ç", "9"), ("à", "0"),
+]
+
+priv fn azerty_to_digits(typed: str) -> str {
+    let out = typed.clone()
+    for pair in AZERTY_DIGITS { out = std.text.replace(out, pair.0, pair.1) }
+    out
+}

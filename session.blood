@@ -20,6 +20,7 @@ pub enum Event {
     Add { minutes: u32 },
     Stop,
     ToggleScreen,
+    ToggleLogin,
     Tick,
     Quit,
 }
@@ -32,6 +33,7 @@ pub enum Action {
     ExtendHold { seconds: u64 },
     Release,
     SaveConfig,
+    ToggleLogin,
     Exit,
 }
 
@@ -75,6 +77,7 @@ pub fn step(mut s: State, ev: Event, now: std.time.Timestamp, battery: Battery) 
             if s.until is .Some(end) { actions.push(.Hold { seconds: seconds_until(end, now), keep_screen: s.keep_screen }) }
             actions.push(.SaveConfig)
         }
+        .ToggleLogin => { actions.push(.ToggleLogin) }
         .Tick => {}
         .Quit => {
             if s.until is .Some(_) { actions.push(.Release) }

@@ -20,6 +20,14 @@ pub service BatteryHost {
     fn read() -> Battery;
 }
 
+@derive(Copy, Eq, Show)
+pub struct LoginError { status: i64 }
+
+pub service LoginItem {
+    /// macOS keeps this setting, and System Settings may change it too, so the app stores nothing.
+    fn toggle() fails { LoginError };
+}
+
 pub service MenuBar {
     /// `title` is the time left, empty without a session.
     fn set_title(title: str);

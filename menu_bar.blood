@@ -2,18 +2,16 @@ namespace awaken
 
 const ROW_WIDTH: f64 = 250.0
 const ROW_HEIGHT: f64 = 84.0
-/// The width macOS adds on the left of every line once one of them is ticked.
-const TICK_WIDTH: f64 = 14.0
 
-const DAYS: i64 = 1
-const HOURS: i64 = 2
-const MINUTES: i64 = 3
+/// Enough for any useful number. Longer sessions than 30 days are shortened to 30 days.
+const MAX_DIGITS: u64 = 3
 
 // What a click sends to the event loop: a ready-made duration in minutes, or one of these.
 const PICK_ROW: i64 = -1
 const PICK_STOP: i64 = -2
 const PICK_SCREEN: i64 = -3
 const PICK_QUIT: i64 = -4
+const PICK_LOGIN: i64 = -5
 
 const EVENT_KEY_DOWN: u64 = 10
 const EVENT_KEY_UP: u64 = 11
@@ -21,6 +19,8 @@ const EVENT_PICK: u64 = 15
 const KEY_RETURN: u16 = 36
 const KEY_ENTER: u16 = 76
 const ANY_EVENT: u64 = 0xFFFF_FFFF_FFFF_FFFF
+/// `NSNotFound`: insert at the cursor.
+const NOT_FOUND: u64 = 9_223_372_036_854_775_807
 
 @derive(Copy)
 pub struct Bar {
@@ -72,9 +72,9 @@ priv fn open_bar() -> Bar needs { Mac } {
 
     let target_cls = Mac.allocate_pair(Mac.object_cls(), c"AwakenTarget", 0)
     let _ = Mac.add_action(target_cls, Mac.sel(c"pick:"), Mac.pick_cb(), c"v@:@")
-    let _ = Mac.add_action(target_cls, Mac.sel(c"pickFromRow:"), Mac.pick_from_row_cb(), c"v@:@")
+    let _ = Mac.add_action(target_cls, Mac.sel(c"submit:"), Mac.submit_cb(), c"v@:@")
     let _ = Mac.add_action(target_cls, Mac.sel(c"menuEnded:"), Mac.menu_ended_cb(), c"v@:@")
-    let _ = Mac.add_action(target_cls, Mac.sel(c"fieldChanged:"), Mac.field_changed_cb(), c"v@:@")
+    let _ = Mac.add_action(target_cls, Mac.sel(c"menuNeedsUpdate:"), Mac.menu_opening_cb(), c"v@:@")
     Mac.register_pair(target_cls)
     let target = Mac.init(Mac.alloc(target_cls))
 
@@ -83,6 +83,7 @@ priv fn open_bar() -> Bar needs { Mac } {
     Mac.set_image_position(button, 2)
     let menu = Mac.init(Mac.alloc(Mac.menu_cls()))
     Mac.set_autoenables(menu, false)
+    Mac.set_delegate(menu, target)
     Mac.set_menu(item, menu)
     Mac.observe(Mac.default_center(Mac.center_cls()), target, Mac.sel(c"menuEnded:"), ns(c"NSMenuDidEndTrackingNotification"), menu)
 
@@ -97,33 +98,40 @@ priv fn open_row(target: Obj) -> (Obj, Obj) needs { Mac } {
     let _ = Mac.add_notice(row_cls, Mac.sel(c"viewDidMoveToWindow"), Mac.row_moved_cb(), c"v@:")
     Mac.register_pair(row_cls)
     let row = Mac.init_frame(Mac.alloc(row_cls), Rect { x: 0.0, y: 0.0, w: ROW_WIDTH, h: ROW_HEIGHT })
+    Mac.set_autoresizing(row, 2)
 
-    let days = add_field(row, target, DAYS, 16.0, c"jours")
-    let hours = add_field(row, target, HOURS, 92.0, c"heures")
-    let minutes = add_field(row, target, MINUTES, 168.0, c"minutes")
+    let field_cls = Mac.allocate_pair(Mac.field_cls(), c"AwakenField", 0)
+    let _ = Mac.add_action(field_cls, Mac.sel(c"mouseDown:"), Mac.field_clicked_cb(), c"v@:@")
+    let _ = Mac.add_filter(field_cls, Mac.sel(c"textView:shouldChangeTextInRange:replacementString:"), Mac.field_typed_cb(), c"B@:@{_NSRange=QQ}@")
+    Mac.register_pair(field_cls)
+    let days = add_field(row, field_cls, target, DAYS, 16.0, c"jours")
+    let hours = add_field(row, field_cls, target, HOURS, 92.0, c"heures")
+    let minutes = add_field(row, field_cls, target, MINUTES, 168.0, c"minutes")
     Mac.set_next_key_view(days, hours)
     Mac.set_next_key_view(hours, minutes)
     Mac.set_next_key_view(minutes, days)
 
-    let button = Mac.button(Mac.button_cls(), ns(c""), target, Mac.sel(c"pickFromRow:"))
+    let button = Mac.button(Mac.button_cls(), ns(c""), target, Mac.sel(c"submit:"))
     Mac.set_frame(button, Rect { x: 16.0, y: 2.0, w: 218.0, h: 28.0 })
-    Mac.set_tag(button, PICK_ROW)
     add_right_aligned(row, button)
     (row, button)
 }
 
-/// Keeps `view` at the same distance from the right edge when the line widens for the tick.
+/// Keeps `view` at the same distance from the right edge: macOS makes room for ticks on the left.
 priv fn add_right_aligned(row: Obj, view: Obj) needs { Mac } {
     Mac.set_autoresizing(view, 1)
     Mac.add_subview(row, view)
 }
 
-priv fn add_field(row: Obj, target: Obj, tag: i64, x: f64, unit: std.ffi.CStr) -> Obj needs { Mac } {
-    let field = Mac.init_frame(Mac.alloc(Mac.field_cls()), Rect { x, y: 54.0, w: 66.0, h: 24.0 })
+priv fn add_field(row: Obj, cls: Obj, target: Obj, tag: i64, x: f64, unit: std.ffi.CStr) -> Obj needs { Mac } {
+    let field = Mac.init_frame(Mac.alloc(cls), Rect { x, y: 54.0, w: 66.0, h: 24.0 })
     Mac.set_tag(field, tag)
     Mac.set_alignment(field, 1)
-    Mac.set_string(field, ns(c"0"))
-    Mac.observe(Mac.default_center(Mac.center_cls()), target, Mac.sel(c"fieldChanged:"), ns(c"NSControlTextDidChangeNotification"), field)
+    Mac.set_placeholder(field, ns(c"0"))
+    // Return, once the field has been clicked. Leaving the field must not count as Return.
+    Mac.set_target(field, target)
+    Mac.set_action(field, Mac.sel(c"submit:"))
+    Mac.set_sends_on_end(Mac.cell(field), false)
     add_right_aligned(row, field)
     let label = Mac.label(Mac.field_cls(), ns(unit))
     Mac.set_font(label, Mac.font(Mac.font_cls(), 10.0))
@@ -144,8 +152,6 @@ priv fn fill_menu(bar: Bar, m: MenuView) needs { Mac } {
         add_separator(bar)
     }
     Mac.set_title(bar.row_button, ns(if running { c"Ajouter" } else { c"Démarrer" }))
-    let width = if m.keep_screen { ROW_WIDTH + TICK_WIDTH } else { ROW_WIDTH }
-    Mac.set_frame(bar.row, Rect { x: 0.0, y: 0.0, w: width, h: ROW_HEIGHT })
     Mac.add_item(bar.menu, bar.row_item)
     add_separator(bar)
     if running {
@@ -160,6 +166,7 @@ priv fn fill_menu(bar: Bar, m: MenuView) needs { Mac } {
     let screen = new_item("Garder l’écran allumé", bar.target, PICK_SCREEN)
     Mac.set_state(screen, if m.keep_screen { 1 } else { 0 })
     append(bar, screen)
+    append(bar, new_item("Lancer au démarrage", bar.target, PICK_LOGIN))
     let quit = new_item("Quitter", bar.target, PICK_QUIT)
     Mac.set_key(quit, ns(c"q"))
     append(bar, quit)
@@ -194,18 +201,9 @@ priv fn picked(bar: Bar, tag: i64) -> Option<Event> needs { Mac } {
     if tag > 0 { return .Some(.Add { minutes: tag.to_u32() }) }
     if tag == PICK_STOP { return .Some(.Stop) }
     if tag == PICK_SCREEN { return .Some(.ToggleScreen) }
+    if tag == PICK_LOGIN { return .Some(.ToggleLogin) }
     if tag == PICK_QUIT { return .Some(.Quit) }
-    if tag != PICK_ROW { return .None }
-    try {
-        .Some(.Add { minutes: to_minutes(field(bar, DAYS), field(bar, HOURS), field(bar, MINUTES))? })
-    } catch {
-        DurationError.Zero | DurationError.TooLong => { Mac.beep(); .None }
-    }
-}
-
-priv fn field(bar: Bar, tag: i64) -> u32 needs { Mac } {
-    let .Some(f) = Mac.view_with_tag(bar.row, tag) else { return 0 }
-    std.num.min<i64>(std.num.max<i64>(Mac.integer(f), 0), 4_294_967_295).to_u32()
+    .None
 }
 
 /// Clicks reach the event loop as posted events: a C callback has no access to the app's state.
@@ -217,30 +215,32 @@ priv fn post_pick(tag: i64) needs { Mac } {
 @c_fn("awaken_pick") pub fn pick(_this: Obj, _cmd: Sel, item: Obj) {
     provide { Mac } {
         // `menu_ended` has already sent the typed duration.
-        if Mac.menu_of(item) is .Some(menu) { if closed_by_return() && has_typed(menu) { return } }
+        if Mac.menu_of(item) is .Some(menu) { if closed_by_return() && minutes_in_menu(menu) > 0 { return } }
         post_pick(Mac.tag(item))
     }
 }
 
-@c_fn("awaken_pick_from_row") pub fn pick_from_row(_this: Obj, _cmd: Sel, button: Obj) {
+/// A click on the button, or Return in a field that was clicked. Neither closes the menu by itself.
+@c_fn("awaken_submit") pub fn submit(_this: Obj, _cmd: Sel, sender: Obj) {
     provide { Mac } {
-        // A click inside a custom line does not close the menu by itself.
-        if Mac.enclosing_item(button) is .Some(item) {
-            if Mac.menu_of(item) is .Some(menu) { Mac.cancel_tracking(menu) }
-        }
-        post_pick(Mac.tag(button))
+        let .Some(row) = Mac.superview(sender) else { return }
+        let minutes = typed_minutes(row)
+        if minutes == 0 { Mac.beep(); return }
+        // Emptied first, or `menu_ended` would send the same duration again.
+        clear_fields(row)
+        if Mac.enclosing_item(row) is .Some(item) { if Mac.menu_of(item) is .Some(menu) { Mac.cancel_tracking(menu) } }
+        post_pick(minutes)
     }
 }
 
-/// Return never reaches the fields: the menu takes it, closes, and runs the highlighted line, which
-/// may only be the one under the mouse. So a typed duration wins over that line. Without one, Return
-/// counts as a click on the button when no other line is highlighted.
+/// Until a field is clicked, the menu keeps Return for itself: it closes and runs the highlighted
+/// line, which may only be the one under the mouse. A typed duration wins over that line.
 @c_fn("awaken_menu_ended") pub fn menu_ended(_this: Obj, _cmd: Sel, notification: Obj) {
     provide { Mac } {
         if !closed_by_return() { return }
         let .Some(menu) = Mac.notification_object(notification) else { return }
-        let on_row = if Mac.highlighted(menu) is .Some(item) { Mac.tag(item) == PICK_ROW } else { true }
-        if on_row || has_typed(menu) { post_pick(PICK_ROW) }
+        let minutes = minutes_in_menu(menu)
+        if minutes > 0 { post_pick(minutes) }
     }
 }
 
@@ -252,32 +252,110 @@ priv fn closed_by_return() -> bool needs { Mac } {
     key == KEY_RETURN || key == KEY_ENTER
 }
 
-priv fn has_typed(menu: Obj) -> bool needs { Mac } {
-    let .Some(item) = Mac.item_with_tag(menu, PICK_ROW) else { return false }
-    let .Some(row) = Mac.view_of(item) else { return false }
-    for tag in DAYS..=MINUTES {
-        if Mac.view_with_tag(row, tag) is .Some(f) { if Mac.integer(f) != 0 { return true } }
-    }
-    false
+priv fn minutes_in_menu(menu: Obj) -> i64 needs { Mac } {
+    let .Some(item) = Mac.item_with_tag(menu, PICK_ROW) else { return 0 }
+    let .Some(row) = Mac.view_of(item) else { return 0 }
+    typed_minutes(row)
 }
 
-@c_fn("awaken_field_changed") pub fn field_changed(_this: Obj, _cmd: Sel, notification: Obj) {
+priv fn typed_minutes(row: Obj) -> i64 needs { Mac } {
+    to_minutes(field_value(row, DAYS), field_value(row, HOURS), field_value(row, MINUTES)).to_i64()
+}
+
+priv fn field_value(row: Obj, tag: i64) -> u32 needs { Mac } {
+    let .Some(f) = Mac.view_with_tag(row, tag) else { return 0 }
+    std.num.min<i64>(std.num.max<i64>(Mac.integer(f), 0), 4_294_967_295).to_u32()
+}
+
+priv fn clear_fields(row: Obj) needs { Mac } {
+    for tag in DAYS..=MINUTES { set_field(row, tag, "") }
+}
+
+priv fn set_field(row: Obj, tag: i64, text: str) needs { Mac } {
+    if Mac.view_with_tag(row, tag) is .Some(f) { Mac.set_string(f, ns_text(text)) }
+}
+
+priv fn focus(row: Obj, tag: i64) needs { Mac } {
+    if Mac.view_with_tag(row, tag) is .Some(f) { Mac.select_text(f, .None) }
+}
+
+/// Runs just before the menu opens. The login setting is read here because System Settings may have
+/// changed it since the menu was built.
+@c_fn("awaken_menu_opening") pub fn menu_opening(_this: Obj, _cmd: Sel, menu: Obj) {
     provide { Mac } {
-        let .Some(field) = Mac.notification_object(notification) else { return }
-        let .Some(typed) = Mac.utf8(Mac.string_value(field)) else { return }
-        let digits = azerty_to_digits(typed)
-        // Writing the text back moves the cursor, so only do it when something was translated.
-        if digits != typed { Mac.set_string(field, ns_text(digits)) }
+        if Mac.item_with_tag(menu, PICK_LOGIN) is .Some(item) { Mac.set_state(item, if starts_at_login() { 1 } else { 0 }) }
+        let .Some(item) = Mac.item_with_tag(menu, PICK_ROW) else { return }
+        let .Some(row) = Mac.view_of(item) else { return }
+        // A ticked line widens the menu, which then stretches this one. Start again from its own width.
+        Mac.set_frame(row, Rect { x: 0.0, y: 0.0, w: ROW_WIDTH, h: ROW_HEIGHT })
     }
 }
 
 /// Runs each time the menu opens, when the line enters the menu's window.
 @c_fn("awaken_row_moved") pub fn row_moved(this: Obj, _cmd: Sel) {
     provide { Mac } {
-        let .Some(window) = Mac.window(this) else { return }
-        for tag in DAYS..=MINUTES {
-            if Mac.view_with_tag(this, tag) is .Some(f) { Mac.set_string(f, ns(c"0")) }
-        }
-        if Mac.view_with_tag(this, DAYS) is .Some(f) { let _ = Mac.make_first_responder(window, f) }
+        if Mac.window(this) is .None { return }
+        clear_fields(this)
+        Mac.set_identifier(this, .None)
+        focus(this, HOURS)
     }
+}
+
+/// Selects everything, so typing replaces what the field holds wherever the click lands.
+@c_fn("awaken_field_clicked") pub fn field_clicked(this: Obj, _cmd: Sel, _event: Obj) {
+    provide { Mac } {
+        if Mac.superview(this) is .Some(row) { Mac.set_identifier(row, .Some(ns(CHOSEN))) }
+        Mac.select_text(this, .None)
+    }
+}
+
+/// Decides what a keystroke does. True lets it through unchanged.
+@c_fn("awaken_field_typed") pub fn field_typed(this: Obj, _cmd: Sel, editor: Obj, _from: u64, replaced: u64, typed: Option<Obj>) -> bool {
+    provide { Mac } { accepts(this, editor, replaced, typed) }
+}
+
+priv fn accepts(field: Obj, editor: Obj, replaced: u64, typed: Option<Obj>) -> bool needs { Mac } {
+    let .Some(ns_typed) = typed else { return true }
+    let text = Mac.utf8(ns_typed) ?? ""
+    if text == "" { return true }
+    let current = Mac.utf8(Mac.editor_text(editor)) ?? ""
+    match read_typed(text) {
+        .Digits { text: digits } => {
+            if current.len() + digits.len() > MAX_DIGITS + replaced { Mac.beep(); return false }
+            if replaced > 0 { if Mac.superview(field) is .Some(row) { give_back(row, current) } }
+            if digits == text { return true }
+            Mac.insert_text(editor, ns_text(digits), Range { from: NOT_FOUND, len: 0 })
+        }
+        .Unit { field: unit } => { if Mac.superview(field) is .Some(row) { unit_typed(row, Mac.tag(field), current, unit) } }
+        .Refused => { Mac.beep() }
+    }
+    false
+}
+
+// What the fields know about the user's intent, kept in the line's identifier because C callbacks
+// have no state of their own. No identifier: the menu has just opened on the hours.
+const CHOSEN: std.ffi.CStr = c"chosen"
+const MOVED: std.ffi.CStr = c"moved"
+
+/// `m30` goes to the minutes, then types. `30m` also works: right after opening, a letter takes the
+/// number typed so far to its own field. `3h` goes on to the minutes, as in `3h30`.
+priv fn unit_typed(row: Obj, from: i64, current: str, unit: i64) needs { Mac } {
+    let unassigned = Mac.identifier(row) is .None && from == HOURS && current != ""
+    if unassigned && unit != HOURS {
+        set_field(row, HOURS, "")
+        set_field(row, unit, current)
+        Mac.set_identifier(row, .Some(ns(MOVED)))
+        focus(row, unit)
+    } else {
+        Mac.set_identifier(row, .Some(ns(CHOSEN)))
+        focus(row, if unassigned { MINUTES } else { unit })
+    }
+}
+
+/// In `3m30` the letter goes with the number after it, so the 3 it had taken was hours after all.
+priv fn give_back(row: Obj, taken: str) needs { Mac } {
+    let .Some(id) = Mac.identifier(row) else { return }
+    if !Mac.is_equal(id, ns(MOVED)) { return }
+    set_field(row, HOURS, taken)
+    Mac.set_identifier(row, .Some(ns(CHOSEN)))
 }

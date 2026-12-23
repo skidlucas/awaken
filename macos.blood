@@ -8,6 +8,7 @@ namespace awaken
 @derive(Copy) @repr(transparent) pub struct Sel { priv raw: u64 }
 @derive(Copy) @repr(transparent) pub struct Pool { priv raw: u64 }
 @derive(Copy) @repr(C) pub struct Point { x: f64, y: f64 }
+@derive(Copy) @repr(C) pub struct Range { from: u64, len: u64 }
 @derive(Copy) @repr(C) pub struct Rect { x: f64, y: f64, w: f64, h: f64 }
 
 pub extern service Mac {
@@ -20,6 +21,8 @@ pub extern service Mac {
     fn register_pair(cls: Obj) = "objc_registerClassPair";
     fn add_action(cls: Obj, sel: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj) -> ()>, types: std.ffi.CStr) -> u8 = "class_addMethod";
     fn add_notice(cls: Obj, sel: Sel, f: std.ffi.CFn<fn(Obj, Sel) -> ()>, types: std.ffi.CStr) -> u8 = "class_addMethod";
+    /// For a method taking an `NSRange` third, which C passes like two integers.
+    fn add_filter(cls: Obj, sel: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj, u64, u64, Option<Obj>) -> bool>, types: std.ffi.CStr) -> u8 = "class_addMethod";
     fn sel(name: std.ffi.CStr) -> Sel = "sel_registerName";
 
     @objc_class("NSObject") fn object_cls() -> Obj;
@@ -36,6 +39,7 @@ pub extern service Mac {
     @objc_class("NSImage") fn image_cls() -> Obj;
     @objc_class("NSFont") fn font_cls() -> Obj;
     @objc_class("NSNotificationCenter") fn center_cls() -> Obj;
+    @objc_class("SMAppService") fn login_cls() -> Obj;
     @objc_class("NSNumber") fn number_cls() -> Obj;
 
     @objc("retain") fn retain(o: Obj) -> Obj;
@@ -70,6 +74,7 @@ pub extern service Mac {
     @objc("imageWithSystemSymbolName:accessibilityDescription:") fn symbol(cls: Obj, name: Obj, label: Obj) -> Option<Obj>;
     @objc("setMenu:") fn set_menu(item: Obj, menu: Obj);
 
+    @objc("setDelegate:") fn set_delegate(menu: Obj, delegate: Obj);
     @objc("setAutoenablesItems:") fn set_autoenables(menu: Obj, on: bool);
     @objc("initWithTitle:action:keyEquivalent:") fn init_item(item: Obj, title: Obj, action: Sel, key: Obj) -> Obj;
     @objc("setTarget:") fn set_target(o: Obj, target: Obj);
@@ -98,7 +103,17 @@ pub extern service Mac {
     @objc("window") fn window(view: Obj) -> Option<Obj>;
     @objc("makeFirstResponder:") fn make_first_responder(window: Obj, view: Obj) -> bool;
     @objc("setStringValue:") fn set_string(field: Obj, s: Obj);
-    @objc("stringValue") fn string_value(field: Obj) -> Obj;
+    @objc("setPlaceholderString:") fn set_placeholder(field: Obj, s: Obj);
+    /// Gives the field the keyboard and selects its text.
+    @objc("selectText:") fn select_text(field: Obj, sender: Option<Obj>);
+    @objc("superview") fn superview(view: Obj) -> Option<Obj>;
+    @objc("setIdentifier:") fn set_identifier(view: Obj, id: Option<Obj>);
+    @objc("identifier") fn identifier(view: Obj) -> Option<Obj>;
+    @objc("cell") fn cell(control: Obj) -> Obj;
+    @objc("setSendsActionOnEndEditing:") fn set_sends_on_end(cell: Obj, on: bool);
+    /// The text being edited. `editor` is the text view macOS lends to the field that has the keyboard.
+    @objc("string") fn editor_text(editor: Obj) -> Obj;
+    @objc("insertText:replacementRange:") fn insert_text(editor: Obj, s: Obj, move at: Range);
     @objc("UTF8String") fn utf8(s: Obj) -> Option<str>;
     @objc("integerValue") fn integer(field: Obj) -> i64;
     @objc("setAlignment:") fn set_alignment(field: Obj, a: i64);
@@ -114,6 +129,12 @@ pub extern service Mac {
 
     fn beep() = "NSBeep";
 
+    @objc("mainAppService") fn login_item(cls: Obj) -> Obj;
+    @objc("status") fn login_status(item: Obj) -> i64;
+    @objc("registerAndReturnError:") fn login_register(item: Obj, error: Option<Obj>) -> bool;
+    @objc("unregisterAndReturnError:") fn login_unregister(item: Obj, error: Option<Obj>) -> bool;
+    @objc("openSystemSettingsLoginItems") fn open_login_settings(cls: Obj);
+
     fn hold(kind: Obj, name: Obj, details: Option<Obj>, reason: Option<Obj>, bundle: Option<Obj>, timeout: f64, on_timeout: Obj, mut id: u32) -> i32 = "IOPMAssertionCreateWithDescription";
     fn set_hold(id: u32, key: Obj, value: Obj) -> i32 = "IOPMAssertionSetProperty";
     fn release_hold(id: u32) -> i32 = "IOPMAssertionRelease";
@@ -128,9 +149,11 @@ pub extern service Mac {
     @objc("isEqual:") fn is_equal(a: Obj, b: Obj) -> bool;
 
     @c_symbol("awaken_pick") fn pick_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> ()>;
-    @c_symbol("awaken_pick_from_row") fn pick_from_row_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> ()>;
+    @c_symbol("awaken_submit") fn submit_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> ()>;
+    @c_symbol("awaken_menu_opening") fn menu_opening_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> ()>;
     @c_symbol("awaken_menu_ended") fn menu_ended_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> ()>;
-    @c_symbol("awaken_field_changed") fn field_changed_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> ()>;
+    @c_symbol("awaken_field_clicked") fn field_clicked_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> ()>;
+    @c_symbol("awaken_field_typed") fn field_typed_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, u64, u64, Option<Obj>) -> bool>;
     @c_symbol("awaken_row_moved") fn row_moved_cb() -> std.ffi.CFn<fn(Obj, Sel) -> ()>;
 }
 

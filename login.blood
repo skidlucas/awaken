@@ -1,0 +1,19 @@
+namespace awaken
+
+const LOGIN_ON: i64 = 1
+/// Switched off by the user in System Settings: only they can switch it back on, there.
+const LOGIN_BLOCKED: i64 = 2
+
+pub fn starts_at_login() -> bool needs { Mac } { Mac.login_status(Mac.login_item(Mac.login_cls())) == LOGIN_ON }
+
+pub layer LoginItem.Mac: LoginItem needs { Mac } {
+    fn toggle() fails { LoginError } {
+        let pool = Mac.pool_push()
+        defer Mac.pool_pop(pool)
+        let item = Mac.login_item(Mac.login_cls())
+        let status = Mac.login_status(item)
+        if status == LOGIN_BLOCKED { Mac.open_login_settings(Mac.login_cls()); return }
+        let done = if status == LOGIN_ON { Mac.login_unregister(item, .None) } else { Mac.login_register(item, .None) }
+        if !done { fail LoginError { status } }
+    }
+}

@@ -8,7 +8,7 @@ service Script {
     fn log() -> Vec<str>;
 }
 
-layer Fakes(): Script, MenuBar, Power {
+layer Fakes(): Script, MenuBar, Power, LoginItem {
     let tape: std.sync.Shared<std.sync.Mutex<Tape>> = std.sync.Shared.new_mutex<Tape>(Tape { events: [], log: [], holds: 0, refuse: false })
     fn load(events: Vec<Event>, refuse: bool) {
         std.sync.Shared.with_mutex<Tape, ()>(tape, |mut t: Tape| { t.events = events.clone(); t.refuse = refuse })
@@ -35,6 +35,9 @@ layer Fakes(): Script, MenuBar, Power {
     }
     fn extend(h: Hold, seconds: u64) fails { PowerError } {
         std.sync.Shared.with_mutex<Tape, ()>(tape, |mut t: Tape| { t.log.push("extend ${h.id} $seconds") })
+    }
+    fn toggle() fails { LoginError } {
+        std.sync.Shared.with_mutex<Tape, ()>(tape, |mut t: Tape| { t.log.push("login") })
     }
     fn release(h: Hold) fails { PowerError } {
         std.sync.Shared.with_mutex<Tape, ()>(tape, |mut t: Tape| { t.log.push("release ${h.id}") })
@@ -83,6 +86,12 @@ test "nothing is redrawn when nothing changed" {
 test "the menu does not promise an awake Mac when macOS refuses" {
     provide { std.sys.MemFs } {
         assert play([Event.Add { minutes: 30 }], true) == ["title []", "menu idle false", "refused"]
+    }
+}
+
+test "launching at login is macOS's setting: nothing is saved or redrawn" {
+    provide { std.sys.MemFs } {
+        assert play([Event.ToggleLogin], false) == ["title []", "menu idle false", "login"]
     }
 }
 

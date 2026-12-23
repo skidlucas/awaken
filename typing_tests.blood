@@ -1,0 +1,24 @@
+namespace awaken
+
+priv fn digits_of(typed: str) -> str { if read_typed(typed) is .Digits { text } { text } else { "?" } }
+
+test "the AZERTY top row types digits without Shift" {
+    assert digits_of("&é\"'(-è_çà") == "1234567890"
+    assert digits_of("&é\"'(§è!çà") == "1234567890"
+    assert digits_of("“”«»‘’") == "333344"
+    assert digits_of("120") == "120"
+    assert digits_of("1é") == "12"
+}
+
+test "unit letters name a field" {
+    assert read_typed("d") == .Unit { field: DAYS }
+    assert read_typed("j") == .Unit { field: DAYS }
+    assert read_typed("H") == .Unit { field: HOURS }
+    assert read_typed("m") == .Unit { field: MINUTES }
+}
+
+test "anything else is refused" {
+    assert read_typed("x") == .Refused
+    assert read_typed(" ") == .Refused
+    assert read_typed("3h") == .Refused
+}
