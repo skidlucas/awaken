@@ -30,7 +30,7 @@ Ces essais portent sur des variantes de test construites hors du projet, avec le
 
 ## À vérifier à la main
 
-- ⚠️ **Le Mac reste vraiment éveillé grâce à awaken.** `SleepDisabled` vaut 1 à cause d'Insomnia : le Mac ne dormirait dans aucun cas.
+- ✅ **Le Mac reste éveillé grâce à awaken** : le 23 décembre, écran verrouillé et éteint, awaken seul à demander l'éveil de 8 h 24 à 8 h 40 (veille réglée à 1 minute, `SleepDisabled` à 0), aucune mise en veille au journal. Pas de contre-essai sans awaken.
 - ✅ **Vrai clavier dans les champs** : confirmé le 23 décembre, pas besoin du plan B.
 - ⚠️ **⌘Q menu ouvert.** Le raccourci simulé est ignoré, mais une app Swift témoin l'ignore aussi : le test ne permet pas de conclure.
 - ⚠️ **Arrêt à 10 % de batterie en conditions réelles.** Testé seulement avec une batterie factice.
