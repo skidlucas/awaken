@@ -117,6 +117,8 @@ blood test
 
 `icon.svg` is the source of `macos/awaken.icns` and `windows/awaken.ico`: export both again after changing it. The Windows one leaves out the empty margin.
 
+The eye next to the clock is another drawing, with one state each for no session, a session, and a low battery. The Mac reads `macos/bar/*.svg`; `windows/eye.blood` holds the same shapes as numbers: change both together.
+
 Declare any new macOS call in `macos/macos.blood` and in the `symbols` list of `macos/package.blood`, and any new Windows call in `windows/win32.blood` and `windows/package.blood`.
 
 [PLAN.md](PLAN.md) explains the original choices. [RESULTS.md](RESULTS.md) lists what has been checked and what has not.

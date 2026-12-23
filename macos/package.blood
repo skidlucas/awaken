@@ -19,7 +19,7 @@ Package {
             "otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:", "type",
             "data1", "distantFuture", "dateWithTimeIntervalSinceNow:", "systemStatusBar", "statusItemWithLength:",
             "button", "setTitle:", "setImage:", "setImagePosition:",
-            "imageWithSystemSymbolName:accessibilityDescription:", "setMenu:", "setAutoenablesItems:",
+            "imageNamed:", "setTemplate:", "setAccessibilityDescription:", "setMenu:", "setAutoenablesItems:",
             "initWithTitle:action:keyEquivalent:", "setTarget:", "setAction:", "setTag:", "tag", "setState:", "state",
             "setEnabled:", "removeAllItems", "addItem:", "separatorItem", "setView:", "enclosingMenuItem", "highlightedItem", "itemWithTag:", "itemAtIndex:", "view", "keyCode", "timestamp", "currentEvent",
             "defaultCenter", "addObserver:selector:name:object:", "object", "setKeyEquivalent:", "menu",

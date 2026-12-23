@@ -9,7 +9,7 @@ APP=../build/macos.noindex/awaken.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 blood build awaken.main --release -o "$APP/Contents/MacOS/awaken"
-cp awaken.icns "$APP/Contents/Resources/"
+cp awaken.icns bar/*.svg "$APP/Contents/Resources/"
 
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>

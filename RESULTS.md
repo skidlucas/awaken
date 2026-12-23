@@ -117,7 +117,7 @@ These checks ran on test variants built outside the project, from the same code 
 - **`MenuBar.render` is split into `set_title` and `set_menu`**, and `view` into `title` and `menu_view`, so the menu is not rebuilt every minute.
 - **No main thread check at startup**: the trial showed that Blood always starts there.
 - **Beyond 30 days in total**, an addition is cut down to 30 days. The button says so while typing, and a beep signals a shortened addition.
-- **Battery at 10% or less:** the session stops with a beep, the eye carries a warning triangle and starting is disabled in the menu. The session does not resume by itself: once the Mac is plugged in, the warning stays until you have opened the menu, which says "Stopped by battery: start again". macOS tells the app when the battery changes; failing that, the app reads it every minute while it is low.
+- **Battery at 10% or less:** the session stops with a beep, the eye closes under an empty battery and starting is disabled in the menu. The session does not resume by itself: once the Mac is plugged in, the warning stays until you have opened the menu, which says "Stopped by battery: start again". macOS tells the app when the battery changes; failing that, the app reads it every minute while it is low.
 
 ## Blood 0.0.19 pitfalls
 

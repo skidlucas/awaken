@@ -77,7 +77,10 @@ pub extern service Mac {
     @objc("setTitle:") fn set_title(o: Obj, s: Obj);
     @objc("setImage:") fn set_image(o: Obj, image: Obj);
     @objc("setImagePosition:") fn set_image_position(o: Obj, pos: u64);
-    @objc("imageWithSystemSymbolName:accessibilityDescription:") fn symbol(cls: Obj, name: Obj, label: Obj) -> Option<Obj>;
+    @objc("imageNamed:") fn image_named(cls: Obj, name: Obj) -> Option<Obj>;
+    /// Only the shape counts then: macOS picks the colour that suits the menu bar.
+    @objc("setTemplate:") fn set_template(image: Obj, on: bool);
+    @objc("setAccessibilityDescription:") fn set_spoken(image: Obj, label: Obj);
     @objc("setMenu:") fn set_menu(item: Obj, menu: Obj);
 
     @objc("setDelegate:") fn set_delegate(o: Obj, delegate: Obj);

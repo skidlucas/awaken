@@ -62,9 +62,13 @@ pub layer MenuBar.Mac: MenuBar needs { Mac } {
     fn set_title(title: str, warn: bool) {
         let pool = Mac.pool_push()
         defer Mac.pool_pop(pool)
-        let icon = ns(if warn { c"eye.trianglebadge.exclamationmark" } else if title == "" { c"eye" } else { c"eye.fill" })
+        let icon = ns(if warn { c"low-battery" } else if title == "" { c"idle" } else { c"awake" })
         let spoken = if warn { ns_text(texts(system_language()).battery_alert) } else { ns(c"awaken") }
-        if Mac.symbol(Mac.image_cls(), icon, spoken) is .Some(image) { Mac.set_image(bar.button, image) }
+        if Mac.image_named(Mac.image_cls(), icon) is .Some(image) {
+            Mac.set_template(image, true)
+            Mac.set_spoken(image, spoken)
+            Mac.set_image(bar.button, image)
+        }
         Mac.set_title(bar.button, ns_text(title))
     }
     fn set_menu(m: MenuView) {

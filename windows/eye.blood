@@ -3,80 +3,143 @@ namespace awaken.windows
 
 @derive(Copy, Eq, Show)
 pub enum Look {
-    /// The outline of an eye.
+    /// An eye asleep.
     Idle,
-    /// The same, filled: a session is running.
+    /// The same, wide open: a session is running.
     Awake,
-    /// A warning triangle over the outline: the battery got in the way.
+    /// Asleep under an empty battery, which got in the way.
     Warning,
 }
 
-const AMBER: u32 = 0xFFB900
-const BLACK: u32 = 0x1A1A1A
 /// Points looked at along each side of a pixel.
 const SAMPLES: u64 = 6
+/// The side of the square the shapes below are drawn in, the same as in `macos/bar/*.svg`.
+const CANVAS: f64 = 128.0
+/// Straight lines that stand for one curve.
+const STEPS: u64 = 12
+
+@derive(Copy)
+struct Line {
+    x1: f64
+    y1: f64
+    x2: f64
+    y2: f64
+    /// Half the thickness of the line, whose ends are round.
+    half: f64
+}
 
 /// `size` rows of `size` pixels, as `0xAARRGGBB`.
 pub fn eye(size: u32, look: Look, color: u32) -> Vec<u32> {
     let out: Vec<u32> = []
-    let step = 1.0 / (size.to_f64() * SAMPLES.to_f64())
+    let lines = if look == .Awake { open_lashes() } else { closed_lid() }
+    let outline = if look == .Awake { open_outline() } else { [] }
+    let step = CANVAS / (size.to_f64() * SAMPLES.to_f64())
     for y in 0..size.to_u64() {
         for x in 0..size.to_u64() {
             let hits: u64 = 0
-            let total: (u64, u64, u64) = (0, 0, 0)
             for j in 0..SAMPLES {
                 for i in 0..SAMPLES {
                     let px = ((x * SAMPLES + i).to_f64() + 0.5) * step
                     let py = ((y * SAMPLES + j).to_f64() + 0.5) * step
-                    if color_at(px, py, look, color) is .Some(c) {
-                        hits += 1
-                        total.0 += (c >> 16).to_u64() & 0xFF
-                        total.1 += (c >> 8).to_u64() & 0xFF
-                        total.2 += c.to_u64() & 0xFF
+                    let drawn = on_a_line(px, py, lines) || match look {
+                        .Idle => false
+                        .Awake => in_open_eye(px, py, outline)
+                        .Warning => in_battery(px, py)
                     }
+                    if drawn { hits += 1 }
                 }
             }
-            out.push(if hits == 0 { 0u32 } else {
-                let alpha = hits * 255 / (SAMPLES * SAMPLES)
-                ((alpha << 24) | ((total.0 / hits) << 16) | ((total.1 / hits) << 8) | (total.2 / hits)).to_u32()
-            })
+            let alpha = hits * 255 / (SAMPLES * SAMPLES)
+            out.push(if hits == 0 { 0u32 } else { (alpha.to_u32() << 24) | color })
         }
     }
     out
 }
 
-/// What lies at a point of the unit square.
-priv fn color_at(x: f64, y: f64, look: Look, color: u32) -> Option<u32> {
-    if look is .Warning {
-        let edge = in_triangle(x, y)
-        if edge > 0.0 { return .Some(if in_mark(x, y) { BLACK } else { AMBER }) }
-        // Sets the triangle apart from the eye.
-        if edge > -0.07 { return .None }
-    }
-    // The outline is where two circles meet, one above and one below.
-    let dx = x - 0.5
-    let dy = if y > 0.5 { y - 0.5 } else { 0.5 - y }
-    let inside = RADIUS - (dx * dx + (dy + RADIUS - HALF_HEIGHT) * (dy + RADIUS - HALF_HEIGHT)).sqrt()
-    if inside < 0.0 { return .None }
-    let from_center = (dx * dx + dy * dy).sqrt()
-    let drawn = match look {
-        .Awake => from_center < 0.115 || from_center > 0.205
-        .Idle | .Warning => from_center < 0.145 || inside < 0.085
-    }
-    if drawn { .Some(color) } else { .None }
+priv fn closed_lid() -> Vec<Line> {
+    let out = curve((7.0, 55.0), (67.0, 105.0), (121.0, 38.0), 7.0)
+    out.push(Line { x1: 26.0, y1: 70.0, x2: 14.0, y2: 90.0, half: 6.5 })
+    out.push(Line { x1: 58.0, y1: 78.0, x2: 60.0, y2: 99.0, half: 6.5 })
+    out.push(Line { x1: 92.0, y1: 65.0, x2: 105.0, y2: 81.0, half: 6.5 })
+    out
 }
 
-const HALF_WIDTH: f64 = 0.5
-const HALF_HEIGHT: f64 = 0.33
-const RADIUS: f64 = (0.25 + 0.1089) / 0.66
-
-/// How deep a point is inside the triangle at the bottom right. Negative outside.
-priv fn in_triangle(x: f64, y: f64) -> f64 {
-    let dx = if x > 0.71 { x - 0.71 } else { 0.71 - x }
-    // 0.88 and 0.47 make the slanted sides' distance a real one.
-    std.num.min<f64>(0.98 - y, (y - 0.44) * 0.47 - dx * 0.88)
+priv fn open_lashes() -> Vec<Line> {
+    [
+        Line { x1: 22.0, y1: 51.0, x2: 10.0, y2: 40.0, half: 6.0 },
+        Line { x1: 49.0, y1: 38.0, x2: 43.0, y2: 17.0, half: 6.0 },
+        Line { x1: 79.0, y1: 34.0, x2: 83.0, y2: 14.0, half: 6.0 },
+        Line { x1: 107.0, y1: 42.0, x2: 120.0, y2: 29.0, half: 6.0 },
+    ]
 }
 
-priv fn in_mark(x: f64, y: f64) -> bool {
-    x > 0.675 && x < 0.745 && (y > 0.62 && y < 0.80 || y > 0.85 && y < 0.92)
+/// Both lids, from the left corner to the right one and back.
+priv fn open_outline() -> Vec<Line> {
+    let out: Vec<Line> = []
+    let (x, y) = (0.0f64, 80.0f64)
+    for i in 1..=STEPS {
+        let t = i.to_f64() / STEPS.to_f64()
+        let u = 1.0 - t
+        let nx = 3.0 * u * u * t * 27.0 + 3.0 * u * t * t * 86.0 + t * t * t * 128.0
+        let ny = u * u * u * 80.0 + 3.0 * u * u * t * 23.0 + 3.0 * u * t * t * 15.0 + t * t * t * 55.0
+        out.push(Line { x1: x, y1: y, x2: nx, y2: ny, half: 0.0 })
+        x = nx
+        y = ny
+    }
+    for line in curve((128.0, 55.0), (81.0, 144.0), (0.0, 80.0), 0.0) { out.push(line) }
+    out
+}
+
+/// The curve from `a` to `b` pulled towards `pull`.
+priv fn curve(a: (f64, f64), pull: (f64, f64), b: (f64, f64), half: f64) -> Vec<Line> {
+    let out: Vec<Line> = []
+    let (x, y) = a
+    for i in 1..=STEPS {
+        let t = i.to_f64() / STEPS.to_f64()
+        let u = 1.0 - t
+        let nx = u * u * a.0 + 2.0 * u * t * pull.0 + t * t * b.0
+        let ny = u * u * a.1 + 2.0 * u * t * pull.1 + t * t * b.1
+        out.push(Line { x1: x, y1: y, x2: nx, y2: ny, half })
+        x = nx
+        y = ny
+    }
+    out
+}
+
+priv fn on_a_line(x: f64, y: f64, lines: Vec<Line>) -> bool {
+    for l in lines {
+        let (dx, dy) = (l.x2 - l.x1, l.y2 - l.y1)
+        let along = std.num.clamp<f64>(((x - l.x1) * dx + (y - l.y1) * dy) / (dx * dx + dy * dy), 0.0, 1.0)
+        let (ex, ey) = (x - l.x1 - along * dx, y - l.y1 - along * dy)
+        if ex * ex + ey * ey < l.half * l.half { return true }
+    }
+    false
+}
+
+priv fn in_open_eye(x: f64, y: f64, outline: Vec<Line>) -> bool {
+    if in_ellipse(x, y, 73.0, 62.0, 9.0, 9.0) { return true }
+    if in_ellipse(x, y, 68.0, 69.0, 25.0, 27.0) { return false }
+    // Inside when a line drawn to the right crosses the outline an odd number of times.
+    let inside = false
+    for l in outline {
+        if (l.y1 > y) != (l.y2 > y) && x < l.x1 + (y - l.y1) * (l.x2 - l.x1) / (l.y2 - l.y1) { inside = !inside }
+    }
+    inside
+}
+
+priv fn in_ellipse(x: f64, y: f64, cx: f64, cy: f64, rx: f64, ry: f64) -> bool {
+    let (dx, dy) = ((x - cx) / rx, (y - cy) / ry)
+    dx * dx + dy * dy < 1.0
+}
+
+priv fn in_battery(x: f64, y: f64) -> bool {
+    let body = in_box(x, y, 25.0, 14.0, 85.0, 51.0, 6.0) && !in_box(x, y, 35.0, 23.0, 75.0, 42.0, 1.0)
+    body || (x > 84.0 && in_box(x, y, 80.0, 23.0, 95.0, 42.0, 4.0))
+}
+
+/// In a box whose corners are rounded by `r`.
+priv fn in_box(x: f64, y: f64, left: f64, top: f64, right: f64, bottom: f64, r: f64) -> bool {
+    let dx = x - std.num.clamp<f64>(x, left + r, right - r)
+    let dy = y - std.num.clamp<f64>(y, top + r, bottom - r)
+    dx * dx + dy * dy < r * r
 }
