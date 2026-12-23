@@ -23,6 +23,7 @@ pub extern service Mac {
     fn add_notice(cls: Obj, sel: Sel, f: std.ffi.CFn<fn(Obj, Sel) -> ()>, types: std.ffi.CStr) -> u8 = "class_addMethod";
     /// For a method taking an `NSRange` third, which C passes like two integers.
     fn add_filter(cls: Obj, sel: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj, u64, u64, Option<Obj>) -> bool>, types: std.ffi.CStr) -> u8 = "class_addMethod";
+    fn add_highlight(cls: Obj, sel: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj, Option<Obj>) -> ()>, types: std.ffi.CStr) -> u8 = "class_addMethod";
     fn sel(name: std.ffi.CStr) -> Sel = "sel_registerName";
 
     @objc_class("NSObject") fn object_cls() -> Obj;
@@ -37,6 +38,7 @@ pub extern service Mac {
     @objc_class("NSTextField") fn field_cls() -> Obj;
     @objc_class("NSButton") fn button_cls() -> Obj;
     @objc_class("NSImage") fn image_cls() -> Obj;
+    @objc_class("NSColor") fn color_cls() -> Obj;
     @objc_class("NSFont") fn font_cls() -> Obj;
     @objc_class("NSNotificationCenter") fn center_cls() -> Obj;
     @objc_class("SMAppService") fn login_cls() -> Obj;
@@ -82,6 +84,11 @@ pub extern service Mac {
     @objc("setTag:") fn set_tag(o: Obj, tag: i64);
     @objc("tag") fn tag(o: Obj) -> i64;
     @objc("setState:") fn set_state(item: Obj, state: i64);
+    @objc("setRepresentedObject:") fn set_represented(item: Obj, o: Option<Obj>);
+    @objc("representedObject") fn represented(item: Obj) -> Option<Obj>;
+    @objc("performClick:") fn perform_click(button: Obj, sender: Option<Obj>);
+    @objc("secondaryLabelColor") fn secondary_color(cls: Obj) -> Obj;
+    @objc("setTextColor:") fn set_text_color(field: Obj, color: Obj);
     @objc("setEnabled:") fn set_enabled(item: Obj, on: bool);
     @objc("removeAllItems") fn remove_all_items(menu: Obj);
     @objc("addItem:") fn add_item(menu: Obj, item: Obj);
@@ -107,6 +114,7 @@ pub extern service Mac {
     /// Gives the field the keyboard and selects its text.
     @objc("selectText:") fn select_text(field: Obj, sender: Option<Obj>);
     @objc("superview") fn superview(view: Obj) -> Option<Obj>;
+    /// The line keeps what was typed since the menu opened: C callbacks have no state of their own.
     @objc("setIdentifier:") fn set_identifier(view: Obj, id: Option<Obj>);
     @objc("identifier") fn identifier(view: Obj) -> Option<Obj>;
     @objc("cell") fn cell(control: Obj) -> Obj;
@@ -152,6 +160,8 @@ pub extern service Mac {
     @c_symbol("awaken_submit") fn submit_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> ()>;
     @c_symbol("awaken_menu_opening") fn menu_opening_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> ()>;
     @c_symbol("awaken_menu_ended") fn menu_ended_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> ()>;
+    @c_symbol("awaken_highlight") fn highlight_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, Option<Obj>) -> ()>;
+    @c_symbol("awaken_field_changed") fn field_changed_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> ()>;
     @c_symbol("awaken_field_clicked") fn field_clicked_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> ()>;
     @c_symbol("awaken_field_typed") fn field_typed_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, u64, u64, Option<Obj>) -> bool>;
     @c_symbol("awaken_row_moved") fn row_moved_cb() -> std.ffi.CFn<fn(Obj, Sel) -> ()>;

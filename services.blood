@@ -29,8 +29,9 @@ pub service LoginItem {
 }
 
 pub service MenuBar {
-    /// `title` is the time left, empty without a session.
-    fn set_title(title: str);
+    /// `title` is the time left, empty without a session. `warn` shows that the battery got in the way.
+    fn set_title(title: str, warn: bool);
+    fn beep();
     fn set_menu(m: MenuView);
     /// Waits for a choice in the menu, or answers `Tick` after `timeout`.
     fn next_event(timeout: Option<std.time.Duration>) -> Event;

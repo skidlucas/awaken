@@ -7,6 +7,14 @@ pub fn to_minutes(days: u32, hours: u32, minutes: u32) -> u32 {
     std.num.min<u64>(total, MAX_MINUTES.to_u64()).to_u32()
 }
 
+/// The whole duration, unlike `label`, which drops the minutes beyond a day.
+pub fn exact_label(minutes: u32) -> str {
+    let days = minutes / 1440
+    let rest = minutes % 1440
+    let time = if rest == 0 { "" } else { label(std.time.Duration { ns: rest.to_i64() * MINUTE_NS }) }
+    if days == 0 { time } else if rest == 0 { "$days j" } else { "$days j $time" }
+}
+
 /// Rounds up, so a session just started shows the full duration it was given.
 pub fn label(remaining: std.time.Duration) -> str {
     let total = minutes_left(remaining)

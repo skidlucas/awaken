@@ -28,7 +28,7 @@ test "adding time moves the end of the running session" {
 
 test "a session never exceeds 30 days" {
     let s = started(43_200)
-    assert step(mut s, .Add { minutes: 43_200 }, at(10), PLUGGED) == [Action.ExtendHold { seconds: 2_592_000 }]
+    assert step(mut s, .Add { minutes: 43_200 }, at(10), PLUGGED) == [Action.Beep, Action.ExtendHold { seconds: 2_592_000 }]
     assert title(s, at(10)) == "30 j"
 }
 
@@ -58,11 +58,22 @@ test "a low battery stops the session and explains why" {
     let s = started(60)
     assert step(mut s, .Tick, at(1), OK).len() == 0
     assert step(mut s, .Tick, at(2), LOW) == [Action.Release]
-    assert menu_view(s, at(2), 0).notice == .Some("Batterie trop faible")
-    assert step(mut s, .Add { minutes: 30 }, at(3), LOW).len() == 0
+    assert menu_view(s, at(2), 0).notice == .Some("Batterie faible : branche le Mac")
+    assert step(mut s, .Add { minutes: 30 }, at(3), LOW) == [Action.Beep]
     assert title(s, at(3)) == ""
     assert step(mut s, .Add { minutes: 30 }, at(4), PLUGGED).len() == 1
     assert menu_view(s, at(4), 0).notice == .None
+}
+
+test "the battery warning goes away once the Mac is charging" {
+    let s = State {}
+    let _ = step(mut s, .Add { minutes: 30 }, at(0), LOW)
+    assert next_wake(s, at(0)) == .Some(std.time.Duration { ns: MINUTE_NS })
+    let _ = step(mut s, .Tick, at(1), LOW)
+    assert s.battery_stopped
+    let _ = step(mut s, .Tick, at(2), PLUGGED)
+    assert !s.battery_stopped
+    assert next_wake(s, at(2)) == .None
 }
 
 test "a session that ended on time is not blamed on the battery" {
@@ -103,6 +114,6 @@ test "wakes once a minute during a session and never without one" {
 test "the end is written in local time" {
     assert menu_view(started(60), at(0), 3600).until == .Some("Éveillé jusqu’à 16:05")
     assert menu_view(started(3120), at(0), 3600).until == .Some("Éveillé jusqu’à jeudi 19:05")
-    assert menu_view(started(540), at(0), 3600).until == .Some("Éveillé jusqu’à mercredi 0:05")
-    assert menu_view(started(14_400), at(0), 3600).until == .Some("Éveillé jusqu’au 1/1 à 15:05")
+    assert menu_view(started(540), at(0), 3600).until == .Some("Éveillé jusqu’à demain 00:05")
+    assert menu_view(started(14_400), at(0), 3600).until == .Some("Éveillé jusqu’au 01/01 à 15:05")
 }

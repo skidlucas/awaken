@@ -29,3 +29,11 @@ test "labels round up to the minute" {
     assert label(std.time.Duration { ns: 44 * MINUTE_NS + 1 }) == "45 min"
     assert label(std.time.Duration { ns: 1 }) == "1 min"
 }
+
+test "exact labels keep the minutes" {
+    assert exact_label(45) == "45 min"
+    assert exact_label(210) == "3 h 30"
+    assert exact_label(1440) == "1 j"
+    assert exact_label(2 * 1440 + 270) == "2 j 4 h 30"
+    assert exact_label(1440 + 5) == "1 j 5 min"
+}

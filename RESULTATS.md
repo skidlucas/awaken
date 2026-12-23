@@ -1,4 +1,4 @@
-# awaken : résultats de la nuit du 22 décembre 2026
+# awaken : résultats, au 23 décembre 2026
 
 État : étapes 1 à 5 du [plan](PLAN.md) faites, sauf les points ⚠️ ci-dessous, à vérifier écran déverrouillé.
 
@@ -15,6 +15,8 @@ Ces essais portent sur des variantes de test construites hors du projet, avec le
 | ✅ | Champs, Tab et Entrée, une fois les touches arrivées à l'app | 0 j / 2 h / 5 min donne une demande de 7500 s |
 | ✅ | Chiffres du haut d'un clavier AZERTY, sans Maj | Les dix touches donnent le bon chiffre, comme le pavé numérique |
 | ✅ | Durée tapée puis Entrée, souris sur une autre ligne | La durée tapée l'emporte (avant : la ligne survolée) |
+| ✅ | Entrée après un clic dans un champ | Démarre (avant : rien, macOS envoie alors Entrée au champ et non au menu) |
+| ✅ | « Lancer au démarrage », coché puis décoché | macOS enregistre puis retire l'app |
 | ✅ | Échap après avoir tapé, Entrée à zéro | Aucune demande |
 | ✅ | Ajouter 1 jour | 93 899 s, toujours une seule demande |
 | ✅ | Bouton « Démarrer » | Ferme le menu et démarre |
@@ -26,13 +28,14 @@ Ces essais portent sur des variantes de test construites hors du projet, avec le
 | ✅ | CPU sur 10 minutes de session | 0,03 % en moyenne (objectif : moins de 0,1 %). Insomnia 0.1.0 au même moment : 41 %, défaut corrigé par son auteur en 0.2.0 |
 | ✅ | Mémoire pendant cette mesure | 78 Mo, contre 249 Mo pour Insomnia |
 | ✅ | Mémoire, environ 10 600 redessins | Stable à 83 Mo |
-| ✅ | Logique et boucle | 23 tests (`blood test`) |
+| ✅ | Logique et boucle | 32 tests (`blood test`) |
 
 ## À vérifier à la main
 
 - ✅ **Le Mac reste éveillé grâce à awaken** : le 23 décembre, écran verrouillé et éteint, awaken seul à demander l'éveil de 8 h 24 à 8 h 40 (veille réglée à 1 minute, `SleepDisabled` à 0), aucune mise en veille au journal. Pas de contre-essai sans awaken.
 - ✅ **Vrai clavier dans les champs** : confirmé le 23 décembre, pas besoin du plan B.
-- ⚠️ **⌘Q menu ouvert.** Le raccourci simulé est ignoré, mais une app Swift témoin l'ignore aussi : le test ne permet pas de conclure.
+- ✅ **⌘Q menu ouvert** : confirmé le 23 décembre.
+- ⚠️ **Lancement à une vraie ouverture de session.** Le réglage est enregistré par macOS, la prochaine ouverture reste à voir.
 - ⚠️ **Arrêt à 10 % de batterie en conditions réelles.** Testé seulement avec une batterie factice.
 - ⚠️ **Mise en veille à la main puis réveil.** Testé seulement sur la logique. Le texte peut avoir jusqu'à une minute de retard au réveil.
 
@@ -42,8 +45,8 @@ Ces essais portent sur des variantes de test construites hors du projet, avec le
 - **`Start` et `Extend` sont un seul événement `Add`** : il démarre une session, ou prolonge celle en cours.
 - **`MenuBar.render` est coupé en `set_title` et `set_menu`**, et `view` en `title` et `menu_view`, pour ne pas refaire le menu chaque minute.
 - **Pas de contrôle du fil principal au démarrage** : l'essai a montré que Blood y démarre toujours.
-- **Au-delà de 30 jours au total**, un ajout est ramené à 30 jours sans message.
-- **Ajouts :** une ligne grisée « Batterie trop faible » quand la batterie arrête ou refuse une session, et un bip si la durée est nulle ou dépasse 30 jours.
+- **Au-delà de 30 jours au total**, un ajout est ramené à 30 jours. Le bouton l'annonce pendant la saisie, et un bip signale un ajout raccourci.
+- **Batterie à 10 % ou moins :** une demande est refusée avec un bip, l'œil porte un triangle d'alerte et le menu dit de brancher le Mac. L'alerte s'efface dans la minute qui suit le branchement.
 
 ## Pièges de Blood 0.0.19
 
@@ -51,6 +54,16 @@ Ces essais portent sur des variantes de test construites hors du projet, avec le
 - Sans lien vers un symbole `blood_objc_try_*`, le binaire n'a pas la section `__objc_imageinfo` et macOS refuse toutes les méthodes.
 - Une méthode qui peut répondre `nil` doit renvoyer `Option<Obj>`, sinon l'app s'arrête.
 
-## Défaut connu
+## Saisie
 
-- Case « écran allumé » cochée pendant une session : 14 points de vide à droite des champs.
+Le menu s'ouvre sur les heures. Tout ce qui est tapé est lu comme une suite, dans `typing.blood` :
+
+| Tapé | Compris |
+|---|---|
+| `3` | 3 h |
+| `d3`, `j3` | 3 jours |
+| `h4`, `m30`, `d3h4m30` | 4 h, 30 min, 3 j 4 h 30 |
+| `3h`, `3h30`, `30m`, `2j4h` | 3 h, 3 h 30, 30 min, 2 j 4 h |
+| `3m30`, `3d2` | 3 h 30, 2 j 3 h : le premier nombre est en heures, la lettre va avec le nombre qui la suit |
+
+Le bouton répète la durée comprise. Après un clic, Tab ou un effacement, une lettre ne fait plus que changer de champ. Une durée tapée l'emporte sur la ligne survolée par la souris, mais une ligne choisie aux flèches l'efface.

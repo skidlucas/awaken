@@ -10,15 +10,62 @@ test "the AZERTY top row types digits without Shift" {
     assert digits_of("1é") == "12"
 }
 
-test "unit letters name a field" {
-    assert read_typed("d") == .Unit { field: DAYS }
-    assert read_typed("j") == .Unit { field: DAYS }
-    assert read_typed("H") == .Unit { field: HOURS }
-    assert read_typed("m") == .Unit { field: MINUTES }
-}
-
-test "anything else is refused" {
+test "unit letters, and nothing else" {
+    assert read_typed("d") == .Letter { text: "d" }
+    assert read_typed("J") == .Letter { text: "j" }
+    assert read_typed("M") == .Letter { text: "m" }
     assert read_typed("x") == .Refused
     assert read_typed(" ") == .Refused
     assert read_typed("3h") == .Refused
+}
+
+/// Days/hours/minutes, then the field with the cursor.
+priv fn shown(seq: str) -> str {
+    let r = read_sequence(seq)
+    "${r.days}/${r.hours}/${r.minutes} ${r.focus}"
+}
+
+test "a number alone is hours" {
+    assert shown("") == "// 2"
+    assert shown("3") == "/3/ 2"
+    assert shown("12") == "/12/ 2"
+}
+
+test "letters before their number" {
+    assert shown("d3") == "3// 1"
+    assert shown("j3") == "3// 1"
+    assert shown("h4") == "/4/ 2"
+    assert shown("m30") == "//30 3"
+    assert shown("d3h4m30") == "3/4/30 3"
+    assert shown("h3h4") == "/4/ 2"
+}
+
+test "letters after their number" {
+    assert shown("3h") == "/3/ 3"
+    assert shown("3h30") == "/3/30 3"
+    assert shown("30m") == "//30 3"
+    assert shown("2j") == "2// 2"
+    assert shown("2d") == "2// 1"
+    assert shown("2j4h") == "2/4/ 3"
+    assert shown("2d4h") == "2/4/ 3"
+    assert shown("2j4h30") == "2/4/30 3"
+    assert shown("2j4h30m") == "2/4/30 3"
+    assert shown("2j30m") == "2//30 3"
+    assert shown("1j12") == "1/12/ 2"
+    assert shown("2j30m5") == "2//5 3"
+}
+
+test "hours first, then letters before their number" {
+    assert shown("3m30") == "/3/30 3"
+    assert shown("3d2") == "2/3/ 1"
+    assert shown("3d2m30") == "2/3/30 3"
+    assert shown("3hm30") == "/3/30 3"
+    assert shown("30mh2") == "/2/30 2"
+}
+
+test "a digit never moves the cursor to another field" {
+    for seq in ["d", "2j", "2d", "3m", "3h", "2j4h", "3d2m", "2d4h", "30mh", "4h30m"] {
+        assert read_sequence("${seq}5").focus == read_sequence(seq).focus
+        assert read_sequence("${seq}55").focus == read_sequence(seq).focus
+    }
 }

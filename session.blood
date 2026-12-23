@@ -34,6 +34,8 @@ pub enum Action {
     Release,
     SaveConfig,
     ToggleLogin,
+    /// The app cannot do all that was asked.
+    Beep,
     Exit,
 }
 
@@ -48,6 +50,7 @@ pub fn Battery.is_low(b: Battery) -> bool { b.on_battery && b.percent <= LOW_BAT
 
 pub fn step(mut s: State, ev: Event, now: std.time.Timestamp, battery: Battery) -> Vec<Action> {
     let actions: Vec<Action> = []
+    if !battery.is_low() { s.battery_stopped = false }
     if s.until is .Some(end) {
         if end.ns <= now.ns || battery.is_low() {
             s.battery_stopped = end.ns > now.ns
@@ -58,11 +61,13 @@ pub fn step(mut s: State, ev: Event, now: std.time.Timestamp, battery: Battery) 
     match ev {
         .Add { minutes } => {
             s.battery_stopped = battery.is_low()
-            if !s.battery_stopped {
+            if s.battery_stopped { actions.push(.Beep) } else {
                 let running = s.until is .Some(_)
                 let from = if s.until is .Some(end) { end.ns } else { now.ns }
                 let latest = now.ns + MAX_MINUTES.to_i64() * MINUTE_NS
-                let end = std.time.Timestamp { ns: std.num.min<i64>(from + minutes.to_i64() * MINUTE_NS, latest) }
+                let asked = from + minutes.to_i64() * MINUTE_NS
+                if asked > latest { actions.push(.Beep) }
+                let end = std.time.Timestamp { ns: std.num.min<i64>(asked, latest) }
                 s.until = .Some(end)
                 let seconds = seconds_until(end, now)
                 actions.push(if running { .ExtendHold { seconds } } else { .Hold { seconds, keep_screen: s.keep_screen } })
@@ -88,9 +93,12 @@ pub fn step(mut s: State, ev: Event, now: std.time.Timestamp, battery: Battery) 
     actions
 }
 
-/// How long the app may sleep before the text in the menu bar changes. `None` without a session.
+/// How long the app may sleep before something shown may change. `None` when nothing will.
 pub fn next_wake(s: State, now: std.time.Timestamp) -> Option<std.time.Duration> {
-    let .Some(end) = s.until else { return .None }
+    let .Some(end) = s.until else {
+        // The battery warning goes away once the Mac is charging.
+        return if s.battery_stopped { .Some(std.time.Duration { ns: MINUTE_NS }) } else { .None }
+    }
     let left = end.ns - now.ns
     if left <= 0 { return .Some(std.time.Duration { ns: 0 }) }
     let partial = left % MINUTE_NS
@@ -106,24 +114,26 @@ pub fn menu_view(s: State, now: std.time.Timestamp, zone: i64) -> MenuView {
     MenuView {
         until: if s.until is .Some(end) { .Some(end_label(end, now, zone)) } else { .None }
         keep_screen: s.keep_screen
-        notice: if s.battery_stopped { .Some("Batterie trop faible") } else { .None }
+        notice: if s.battery_stopped { .Some("Batterie faible : branche le Mac") } else { .None }
     }
 }
 
 priv fn end_label(end: std.time.Timestamp, now: std.time.Timestamp, zone: i64) -> str {
     let e = std.time.at_offset(end, zone)
     let days = std.time.days_from_civil(e.date) - std.time.days_from_civil(std.time.at_offset(now, zone).date)
-    let minute = e.time.minute.to_u64()
-    let hour = e.time.hour.to_u64()
-    let at = if minute < 10 { "$hour:0$minute" } else { "$hour:$minute" }
+    let at = "${two_digits(e.time.hour.to_u64())}:${two_digits(e.time.minute.to_u64())}"
     if days == 0 {
         "Éveillé jusqu’à $at"
+    } else if days == 1 {
+        "Éveillé jusqu’à demain $at"
     } else if days < 7 {
         "Éveillé jusqu’à ${weekday_name(std.time.weekday(e.date))} $at"
     } else {
-        "Éveillé jusqu’au ${e.date.day.to_u64()}/${e.date.month.to_u64()} à $at"
+        "Éveillé jusqu’au ${two_digits(e.date.day.to_u64())}/${two_digits(e.date.month.to_u64())} à $at"
     }
 }
+
+priv fn two_digits(n: u64) -> str { if n < 10 { "0$n" } else { "$n" } }
 
 priv fn weekday_name(d: std.time.Weekday) -> str {
     match d {

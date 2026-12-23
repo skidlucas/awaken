@@ -7,20 +7,105 @@ pub const MINUTES: i64 = 3
 
 /// What a keystroke means inside a field.
 @derive(Eq, Show)
-pub enum Typed {
-    Digits { text: str },
-    /// The letter of a unit. `j` stands for « jours », as written under the field.
-    Unit { field: i64 },
-    Refused,
-}
+pub enum Typed { Digits { text: str }, Letter { text: str }, Refused }
 
 pub fn read_typed(typed: str) -> Typed {
-    if typed == "d" || typed == "D" || typed == "j" || typed == "J" { return .Unit { field: DAYS } }
-    if typed == "h" || typed == "H" { return .Unit { field: HOURS } }
-    if typed == "m" || typed == "M" { return .Unit { field: MINUTES } }
+    if typed == "d" || typed == "D" { return .Letter { text: "d" } }
+    if typed == "j" || typed == "J" { return .Letter { text: "j" } }
+    if typed == "h" || typed == "H" { return .Letter { text: "h" } }
+    if typed == "m" || typed == "M" { return .Letter { text: "m" } }
     let digits = azerty_to_digits(typed)
-    if std.text.skip_bytes(digits, 0, |b: u8| { b >= 48 && b <= 57 }) == digits.len() { .Digits { text: digits } } else { .Refused }
+    if std.text.skip_bytes(digits, 0, |b: u8| { is_digit(b) }) == digits.len() { .Digits { text: digits } } else { .Refused }
 }
+
+/// `j` stands for « jours », as written under the field.
+pub fn unit_of(letter: str) -> i64 { if letter == "h" { HOURS } else if letter == "m" { MINUTES } else { DAYS } }
+
+/// What the fields must show for everything typed since the menu opened.
+@derive(Eq, Show)
+pub struct Reading {
+    days: str = ""
+    hours: str = ""
+    minutes: str = ""
+    /// The field the next digit goes to.
+    focus: i64 = HOURS
+}
+
+/// Letters may come before their number (`d2h4`) or after it (`2j4h30`). A number typed first counts
+/// as hours until its letter comes. `3m30` and `3d2` are hours followed by a letter and its number.
+pub fn read_sequence(seq: str) -> Reading {
+    let parts = split(seq)
+    let r = Reading {}
+    let i: u64 = 0
+    if parts.len() > 0 && is_number(parts[0]) {
+        let end = number_first_end(parts)
+        if end % 2 == 1 && end > 1 && letters_come_first(parts, end) {
+            put(mut r, HOURS, parts[0])
+            i = 1
+        } else {
+            while i + 1 < end {
+                put(mut r, unit_of(parts[i + 1]), parts[i])
+                r.focus = after(parts[i + 1])
+                i += 2
+            }
+            if i < end { put(mut r, r.focus, parts[i]); i += 1 }
+        }
+    }
+    while i < parts.len() {
+        if is_number(parts[i]) { put(mut r, r.focus, parts[i]) } else { r.focus = unit_of(parts[i]) }
+        i += 1
+    }
+    r
+}
+
+/// How many parts alternate number, letter, number… from the start.
+priv fn number_first_end(parts: Vec<str>) -> u64 {
+    let i: u64 = 0
+    while i < parts.len() && is_number(parts[i]) == (i % 2 == 0) { i += 1 }
+    i
+}
+
+/// `j` and `h` after a number leave a smaller unit for the next one, `d` and `m` do not.
+priv fn letters_come_first(parts: Vec<str>, end: u64) -> bool {
+    let i: u64 = 1
+    let last = ""
+    while i < end {
+        if parts[i] == last || parts[i] == "j" || parts[i] == "h" { return false }
+        last = parts[i].clone()
+        i += 2
+    }
+    true
+}
+
+/// Where the cursor goes once a number has received its letter.
+priv fn after(letter: str) -> i64 { if letter == "j" { HOURS } else if letter == "d" { DAYS } else { MINUTES } }
+
+priv fn put(mut r: Reading, field: i64, text: str) {
+    if field == DAYS { r.days = text.clone() } else if field == HOURS { r.hours = text.clone() } else { r.minutes = text.clone() }
+}
+
+/// `2j45` gives `2`, `j`, `45`.
+priv fn split(seq: str) -> Vec<str> {
+    let parts: Vec<str> = []
+    let number = ""
+    let i: u64 = 0
+    while i < seq.len() {
+        let b = std.text.byte(seq, i)
+        if is_digit(b) {
+            std.text.push_scalar(mut number, b.to_u32())
+        } else {
+            if number != "" { parts.push(number.clone()); number = "" }
+            parts.push(std.text.from_scalar(b.to_u32()))
+        }
+        i += 1
+    }
+    if number != "" { parts.push(number) }
+    parts
+}
+
+priv fn is_number(part: str) -> bool { part != "" && is_digit(std.text.byte(part, 0)) }
+
+priv fn is_digit(b: u8) -> bool { b >= 48 && b <= 57 }
 
 /// The digits an AZERTY top row stands for when typed without Shift, on Mac and PC keyboards.
 /// Quotes are listed straight and curly, because macOS may curl them while typing.

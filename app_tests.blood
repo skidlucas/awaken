@@ -14,7 +14,10 @@ layer Fakes(): Script, MenuBar, Power, LoginItem {
         std.sync.Shared.with_mutex<Tape, ()>(tape, |mut t: Tape| { t.events = events.clone(); t.refuse = refuse })
     }
     fn log() -> Vec<str> { std.sync.Shared.with_mutex<Tape, Vec<str>>(tape, |mut t: Tape| { t.log.clone() }) }
-    fn set_title(title: str) { std.sync.Shared.with_mutex<Tape, ()>(tape, |mut t: Tape| { t.log.push("title [$title]") }) }
+    fn set_title(title: str, warn: bool) {
+        std.sync.Shared.with_mutex<Tape, ()>(tape, |mut t: Tape| { t.log.push(if warn { "title [$title] warn" } else { "title [$title]" }) })
+    }
+    fn beep() { std.sync.Shared.with_mutex<Tape, ()>(tape, |mut t: Tape| { t.log.push("beep") }) }
     fn set_menu(m: MenuView) {
         let kind = if m.until is .Some(_) { "session" } else { "idle" }
         std.sync.Shared.with_mutex<Tape, ()>(tape, |mut t: Tape| { t.log.push("menu $kind ${m.keep_screen}") })
@@ -85,7 +88,7 @@ test "nothing is redrawn when nothing changed" {
 
 test "the menu does not promise an awake Mac when macOS refuses" {
     provide { std.sys.MemFs } {
-        assert play([Event.Add { minutes: 30 }], true) == ["title []", "menu idle false", "refused"]
+        assert play([Event.Add { minutes: 30 }], true) == ["title []", "menu idle false", "refused", "beep"]
     }
 }
 
