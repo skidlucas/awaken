@@ -5,7 +5,7 @@ const ALREADY_EXISTS: u32 = 183
 pub fn main() needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdio } {
     provide { Win } {
         // What `build.sh --install` calls before it replaces the app.
-        if (std.sys.Env.arg(1) ?? "") == "--quit" { ask_to_quit(); return }
+        if std.os.args().contains("--quit") { ask_to_quit(); return }
         let alone = Win.mutex(0, 0, wide("Local\\awaken"))
         if alone == 0 || Win.error() == ALREADY_EXISTS { return }
         let settings = std.sys.Env.var("APPDATA") ?? "."

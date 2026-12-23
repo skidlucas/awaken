@@ -63,8 +63,10 @@ pub struct Ui {
     /// What the main loop has still to be told, in order.
     pending: Vec<awaken.Event>
     opened_at: u64 = 0
-    /// Until then, a click on the icon is the one that has just closed the menu.
-    closing_click_until: u64 = 0
+    /// Where the icon was when a click on it closed the menu, and until when the end of that same
+    /// click may still come. The icon moves when Windows hides it behind its arrow.
+    closed_on: Rect = Rect {}
+    closed_until: u64 = 0
 }
 
 pub layer WindowsMenuBar: awaken.MenuBar needs { Win } {
@@ -223,12 +225,12 @@ priv fn Ui.icon_event(mut u: Ui, what: u64) needs { Win } {
     let now = Win.ticks()
     if u.visible {
         // Windows announces Enter on the icon twice.
-        if what != ICON_KEYED || now > u.opened_at + 500 { u.close() }
+        if what != ICON_KEYED || now > u.opened_at + 300 { u.close() }
         return
     }
-    let was_closing = now < u.closing_click_until
-    u.closing_click_until = 0
-    if !was_closing || what == ICON_KEYED { u.open() }
+    let same_click = now < u.closed_until && what != ICON_KEYED && icon_anchor(u.hwnd) == u.closed_on
+    u.closed_until = 0
+    if !same_click { u.open() }
 }
 
 priv fn Ui.news(mut u: Ui, what: u64) needs { Win } {
@@ -241,7 +243,10 @@ priv fn Ui.news(mut u: Ui, what: u64) needs { Win } {
     if what == NEWS_LEFT && u.visible && Win.foreground() != u.hwnd {
         u.close()
         // The mouse button went down on the icon, and coming back up will count as a click.
-        if mouse_is_on_icon(u.hwnd) { u.closing_click_until = Win.ticks() + 1000 }
+        if mouse_is_on_icon(u.hwnd) {
+            u.closed_on = icon_anchor(u.hwnd)
+            u.closed_until = Win.ticks() + 1000
+        }
     }
 }
 

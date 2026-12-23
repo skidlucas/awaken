@@ -1,0 +1,80 @@
+namespace awaken.windows
+
+priv fn idle() -> awaken.MenuView { awaken.MenuView { until: .None, keep_screen: false, notice: .None, can_start: true } }
+
+test "the lines follow the session and the battery" {
+    let options: Vec<awaken.Event> = [awaken.Event.ToggleScreen, awaken.Event.ToggleLogin, awaken.Event.Quit]
+    let ready = Layout.of(idle(), false, 96, .English).lines()
+    assert ready.len() == 7
+    assert ready[0] == .Add { minutes: 30 }
+    let blocked = awaken.MenuView { can_start: false, notice: .Some("Low battery"), ..idle() }
+    assert Layout.of(blocked, false, 96, .English).lines() == options
+    let running = awaken.MenuView { until: .Some("Awake until 16:05"), ..idle() }
+    assert Layout.of(running, false, 96, .English).lines()[0] == .Stop
+}
+
+test "everything stays inside the menu, without overlap, at every scale" {
+    for dpi in [96u32, 120, 144, 168, 192, 240] {
+        let l = Layout.of(awaken.MenuView { until: .Some("Awake until 16:05"), ..idle() }, true, dpi, .French)
+        for i in 0..l.items.len() {
+            let a = l.items[i].area
+            assert a.w > 0 && a.h > 0 && a.x >= 0 && a.y >= 0
+            assert a.x + a.w <= l.w && a.y + a.h <= l.h
+            for j in 0..i {
+                let b = l.items[j].area
+                assert a.x >= b.x + b.w || b.x >= a.x + a.w || a.y >= b.y + b.h || b.y >= a.y + a.h
+            }
+        }
+    }
+}
+
+test "the mouse finds the fields, the button and the lines" {
+    let l = Layout.of(idle(), false, 144, .English)
+    for p in l.items {
+        let found = l.at(p.area.x + p.area.w / 2, p.area.y + p.area.h / 2)
+        match p.piece {
+            .Field { field } => { assert found == .Some(.Field { field }) }
+            .Button => { assert found == .Some(.Button) }
+            .Line { event, .. } => { assert found == .Some(.Line { event }) }
+            .Heading { .. } | .Rule | .Unit { .. } => { assert found == .None }
+        }
+    }
+    let blocked = Layout.of(awaken.MenuView { can_start: false, ..idle() }, false, 96, .English)
+    for p in blocked.items {
+        if p.piece is .Line { enabled, .. } { if !enabled { assert blocked.at(p.area.x, p.area.y) == .None } }
+    }
+}
+
+test "the menu opens against the taskbar, wherever it is, and stays on its screen" {
+    let screen = Rect { left: 0, top: 0, right: 2560, bottom: 1440 }
+    let below = Rect { left: 0, top: 0, right: 2560, bottom: 1392 }
+    let at = place(Rect { left: 2222, top: 1392, right: 2254, bottom: 1440 }, screen, below, 288, 366, 8)
+    assert at.x == 2094 && at.y == 1018
+    let corner = place(Rect { left: 2540, top: 1392, right: 2560, bottom: 1440 }, screen, below, 288, 366, 8)
+    assert corner.x == 2264
+    let above = place(Rect { left: 2222, top: 0, right: 2254, bottom: 48 }, screen, Rect { left: 0, top: 48, right: 2560, bottom: 1440 }, 288, 366, 8)
+    assert above.y == 56
+    // A second screen on the left has negative coordinates.
+    let left = Rect { left: -1920, top: 0, right: 0, bottom: 1080 }
+    let there = place(Rect { left: -40, top: 1040, right: -8, bottom: 1080 }, left, Rect { left: -1920, top: 0, right: 0, bottom: 1040 }, 288, 366, 8)
+    assert there.x == -296 && there.y == 666
+}
+
+priv fn read(p: PowerStatus) -> (u32, bool) { let b = battery_of(p); (b.percent, b.on_battery) }
+
+test "a desktop computer, or an unknown battery, reads as full and plugged in" {
+    assert read(PowerStatus { ac: 1, flag: 128, percent: 255 }) == (100, false)
+    assert read(PowerStatus { ac: 0, flag: 255, percent: 255 }) == (100, false)
+    assert read(PowerStatus { ac: 0, flag: 4, percent: 9 }) == (9, true)
+    assert read(PowerStatus { ac: 1, flag: 8, percent: 9 }) == (9, false)
+}
+
+test "the icon is empty in its corners, and each state differs" {
+    for size in [16u32, 20, 24, 32] {
+        let idle = eye(size, .Idle, 0xFFFFFF)
+        assert idle.len() == (size * size).to_u64()
+        assert idle[0] == 0 && idle[idle.len() - 1] == 0
+        assert idle != eye(size, .Awake, 0xFFFFFF)
+        assert idle != eye(size, .Warning, 0xFFFFFF)
+    }
+}

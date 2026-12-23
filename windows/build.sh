@@ -54,7 +54,7 @@ if [ "${1:-}" = "--install" ]; then
     DEST="$(wslpath "$HOME_WIN")/Programs/awaken"
     mkdir -p "$DEST"
     if [ -f "$DEST/awaken.exe" ]; then
-        "$DEST/awaken.exe" --quit
+        "$OLDPWD/$OUT" --quit
         tries=0
         while tasklist.exe /FI "IMAGENAME eq awaken.exe" | grep -qi awaken.exe; do
             tries=$((tries + 1))
