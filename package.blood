@@ -33,4 +33,5 @@ Package {
         ]
         macos: Link { frameworks: ["AppKit", "Foundation", "IOKit", "ServiceManagement"] }
     }
+    toolchain: "0.0.19"
 }
