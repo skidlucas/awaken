@@ -1,17 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <defs>
-    <linearGradient id="night" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#12183A"/>
-      <stop offset="1" stop-color="#3D3FA0"/>
-    </linearGradient>
-    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFD15C"/>
-      <stop offset="1" stop-color="#FF8A1F"/>
-    </linearGradient>
-  </defs>
-  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#night)"/>
-  <path d="M202 512 A346 346 0 0 1 822 512 A346 346 0 0 1 202 512 Z" fill="#FFFFFF"/>
-  <circle cx="512" cy="512" r="138" fill="url(#sun)"/>
-  <circle cx="512" cy="512" r="62" fill="#12183A"/>
-  <circle cx="556" cy="466" r="25" fill="#FFFFFF"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+<clipPath id="tile"><rect x="100" y="100" width="824" height="824" rx="186"/></clipPath>
+<pattern id="dots" width="15" height="15" patternUnits="userSpaceOnUse" patternTransform="rotate(25)">
+<circle cx="7.5" cy="7.5" r="5" fill="#21131d"/>
+</pattern>
+</defs>
+<g clip-path="url(#tile)">
+<rect width="1024" height="1024" fill="#ff4825"/>
+<g transform="translate(-1 -10) rotate(-16 512 512) translate(512 512) scale(.96) translate(-512 -512)">
+<g transform="translate(20 56)">
+<path d="M147 528 C250 373 375 305 521 305 C675 305 780 409 876 530 C759 684 650 752 497 752 Q285 752 147 528Z" fill="url(#dots)"/>
+</g>
+<path d="M147 528 C250 373 375 305 521 305 C675 305 780 409 876 530 C759 684 650 752 497 752 Q285 752 147 528Z" fill="#fffadf"/>
+<ellipse cx="532" cy="529" rx="206" ry="202" fill="#ffcb20"/>
+<ellipse cx="556" cy="518" rx="145" ry="152" fill="#201322"/>
+<g transform="translate(594 463) scale(0.69)">
+<path d="M0 -100 Q12 -12 90 0 Q12 11 0 100 Q-12 11 -90 0 Q-12 -12 0 -100Z" fill="#fffadf"/>
+</g>
+<ellipse cx="516" cy="566" rx="24" ry="24" fill="#fffadf"/>
+<path d="M147 528 C213 367 352 264 518 269 C702 266 815 392 876 530 Q689 337 517 332 Q348 324 147 528Z" fill="#201322"/>
+<path d="M213 331 L279 385 M346 239 L380 307 M508 180 L512 280 M690 227 L651 314 M815 335 L757 382" fill="none" stroke="#201322" stroke-width="39" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M214 731 L168 776 M451 852 L437 906 M775 770 L814 829" fill="none" stroke="#201322" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</g></svg>
