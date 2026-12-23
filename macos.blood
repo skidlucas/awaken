@@ -128,6 +128,7 @@ pub extern service Mac {
     @objc("UTF8String") fn utf8(s: Obj) -> Option<str>;
     @objc("integerValue") fn integer(field: Obj) -> i64;
     @objc("setAlignment:") fn set_alignment(field: Obj, a: i64);
+    @objc("setAccessibilityLabel:") fn set_spoken_name(field: Obj, name: Obj);
     @objc("setNextKeyView:") fn set_next_key_view(view: Obj, next: Obj);
     @objc("systemFontOfSize:") fn font(cls: Obj, size: f64) -> Obj;
     @objc("setFont:") fn set_font(view: Obj, font: Obj);

@@ -6,6 +6,8 @@ const LOGIN_BLOCKED: i64 = 2
 
 pub fn starts_at_login() -> bool needs { Mac } { Mac.login_status(Mac.login_item(Mac.login_cls())) == LOGIN_ON }
 
+pub fn login_is_blocked() -> bool needs { Mac } { Mac.login_status(Mac.login_item(Mac.login_cls())) == LOGIN_BLOCKED }
+
 pub layer LoginItem.Mac: LoginItem needs { Mac } {
     fn toggle() fails { LoginError } {
         let pool = Mac.pool_push()

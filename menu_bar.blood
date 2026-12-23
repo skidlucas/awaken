@@ -64,7 +64,8 @@ pub layer MenuBar.Mac: MenuBar needs { Mac } {
         let pool = Mac.pool_push()
         defer Mac.pool_pop(pool)
         let icon = ns(if warn { c"eye.trianglebadge.exclamationmark" } else if title == "" { c"eye" } else { c"eye.fill" })
-        if Mac.symbol(Mac.image_cls(), icon, ns(c"awaken")) is .Some(image) { Mac.set_image(bar.button, image) }
+        let spoken = ns(if warn { c"awaken, alerte batterie" } else { c"awaken" })
+        if Mac.symbol(Mac.image_cls(), icon, spoken) is .Some(image) { Mac.set_image(bar.button, image) }
         Mac.set_title(bar.button, ns_text(title))
     }
     fn set_menu(m: MenuView) {
@@ -162,6 +163,7 @@ priv fn add_field(row: Obj, cls: Obj, target: Obj, tag: i64, x: f64, unit: std.f
     Mac.set_target(field, target)
     Mac.set_action(field, Mac.sel(c"submit:"))
     Mac.set_sends_on_end(Mac.cell(field), false)
+    Mac.set_spoken_name(field, ns(unit))
     Mac.observe(Mac.default_center(Mac.center_cls()), target, Mac.sel(c"fieldChanged:"), ns(c"NSControlTextDidChangeNotification"), field)
     add_right_aligned(row, field)
     let label = Mac.label(Mac.field_cls(), ns(unit))
@@ -269,7 +271,8 @@ priv fn post_pick(tag: i64) needs { Mac } {
         if Mac.menu_of(item) is .Some(menu) {
             if minutes_in_menu(menu) > 0 {
                 if closed_by_return() && !line_chosen(menu) { return }
-                if tag == PICK_SCREEN || tag == PICK_LOGIN { reopen_with_fields(menu) }
+                // When blocked, the click opens System Settings, which the menu would cover.
+                if tag == PICK_SCREEN || tag == PICK_LOGIN && !login_is_blocked() { reopen_with_fields(menu) }
             }
         }
         post_pick(tag)

@@ -23,7 +23,7 @@ Package {
             "setEnabled:", "removeAllItems", "addItem:", "separatorItem", "setView:", "enclosingMenuItem", "highlightedItem", "itemWithTag:", "itemAtIndex:", "view", "keyCode", "timestamp", "currentEvent",
             "defaultCenter", "addObserver:selector:name:object:", "object", "setKeyEquivalent:", "menu",
             "cancelTracking", "initWithFrame:", "setFrame:", "addSubview:", "setAutoresizingMask:", "viewWithTag:", "window",
-            "makeFirstResponder:", "setStringValue:", "integerValue", "UTF8String", "setAlignment:", "setNextKeyView:",
+            "makeFirstResponder:", "setStringValue:", "integerValue", "UTF8String", "setAlignment:", "setAccessibilityLabel:", "setNextKeyView:",
             "systemFontOfSize:", "setFont:", "labelWithString:", "buttonWithTitle:target:action:",
             "setPlaceholderString:", "setRepresentedObject:", "representedObject", "performClick:",
             "NSColor", "secondaryLabelColor", "setTextColor:", "selectText:", "superview", "setIdentifier:", "identifier", "cell",

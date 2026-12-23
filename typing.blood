@@ -39,11 +39,13 @@ pub fn read_sequence(seq: str) -> Reading {
     let i: u64 = 0
     if parts.len() > 0 && is_number(parts[0]) {
         let end = number_first_end(parts)
-        if end % 2 == 1 && end > 1 && letters_come_first(parts, end) {
+        if parts.len() > 2 && parts[1] == "m" && is_number(parts[2]) {
             put(mut r, HOURS, parts[0])
             i = 1
         } else {
-            while i + 1 < end {
+            // Only a smaller unit may follow: any other letter just moves the cursor, and the numbers
+            // already placed stay where they are.
+            while i + 1 < end && (i == 0 || unit_of(parts[i + 1]) > unit_of(parts[i - 1])) {
                 put(mut r, unit_of(parts[i + 1]), parts[i])
                 r.focus = after(parts[i + 1])
                 i += 2
@@ -63,18 +65,6 @@ priv fn number_first_end(parts: Vec<str>) -> u64 {
     let i: u64 = 0
     while i < parts.len() && is_number(parts[i]) == (i % 2 == 0) { i += 1 }
     i
-}
-
-/// Days and hours leave a smaller unit for the next number, minutes do not.
-priv fn letters_come_first(parts: Vec<str>, end: u64) -> bool {
-    let i: u64 = 1
-    let last = ""
-    while i < end {
-        if parts[i] != "m" || parts[i] == last { return false }
-        last = parts[i].clone()
-        i += 2
-    }
-    true
 }
 
 /// Where the cursor goes once a number has received its letter.
