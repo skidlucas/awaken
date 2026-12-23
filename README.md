@@ -1,20 +1,22 @@
 # awaken
 
-Keeps your Mac awake for as long as you choose, from the menu bar. Written in [Blood](https://blood-lang.org).
+Keeps your Mac or your Windows PC awake for as long as you choose, from the menu bar or the notification area. Written in [Blood](https://blood-lang.org).
 
 <img src="menu.png" alt="The menu without a session, then during one" width="324">
 
+<img src="menu-windows.png" alt="The menu on Windows, in French" width="596">
+
 - Ready-made durations, or your own in days, hours and minutes.
-- Time left shown in the menu bar. Add time or stop early.
+- Time left shown in the menu bar on a Mac, and when the mouse is over the icon on Windows. Add time or stop early.
 - The screen can turn off during a session, or stay on.
 - Stops by itself when the battery drops to 10%.
-- In French when macOS is in French, in English otherwise.
+- In French when the system is in French, in English otherwise.
 
-awaken does not keep the Mac awake with the lid closed.
+awaken does not keep the computer awake with the lid closed.
 
-## Install
+## Install on a Mac
 
-You need a Mac with Apple Silicon and macOS 15 or newer. The app does not run on Windows or Linux.
+You need a Mac with Apple Silicon and macOS 15 or newer.
 
 1. Install Apple's command line tools, if they are missing:
 
@@ -42,6 +44,28 @@ An eye appears in the menu bar. To have it back every time you log in, tick "Ope
 
 To update, run `git pull`, then `./macos/build-app.sh --install` and `open` again. Installing closes the running app, which ends its session.
 
+## Install on Windows
+
+You need 64-bit Windows 10 or 11 (only 11 was tested), a processor with AVX2, and WSL to build the app. Nothing has to be installed on Windows itself.
+
+1. In WSL, install Blood 0.0.19 as above, then the tools which turn its code into a Windows program. On Arch Linux:
+
+   ```sh
+   sudo pacman -S clang lld llvm mingw-w64-crt
+   ```
+
+2. Get the project, build it and install it:
+
+   ```sh
+   ./windows/build.sh --install
+   ```
+
+3. Start `%LOCALAPPDATA%\Programs\awaken\awaken.exe`.
+
+Windows 11 hides new icons behind the arrow `^`: drag the eye next to the clock to always see it. To have it back every time you log in, tick "Open at login" in the menu.
+
+To update, run `git pull`, then step 2 and step 3 again. Installing closes the running app, which ends its session.
+
 `workspace.blood` pins the Blood version, because the language still changes without backward compatibility.
 
 ## Use
@@ -56,11 +80,11 @@ The menu opens on the hours field: type a duration, then press Return.
 | `3h30` | 3 hours 30 |
 | `d3h4m30` | 3 days 4 hours 30 |
 
-`j` works like `d`, and the top row of an AZERTY keyboard types digits without Shift. A session lasts 30 days at most. With the menu open, `⌘S` stops the session and `⌘Q` quits the app.
+`j` works like `d`, and the top row of an AZERTY keyboard types digits without Shift. A session lasts 30 days at most. With the menu open, `⌘S` stops the session and `⌘Q` quits the app (`Ctrl+S` and `Ctrl+Q` on Windows).
 
 ## Uninstall
 
-Untick "Open at login", quit the app, then:
+Untick "Open at login" and quit the app. On Windows, delete `%LOCALAPPDATA%\Programs\awaken` and `%APPDATA%\awaken`. On a Mac:
 
 ```sh
 rm -rf ~/Applications/awaken.app ~/Library/Application\ Support/awaken
@@ -72,18 +96,23 @@ rm -rf ~/Applications/awaken.app ~/Library/Application\ Support/awaken
 export PATH="$HOME/.blood/bin:$PATH"
 blood check
 blood test
-./macos/build-app.sh    # builds build/awaken.app without installing it
+./macos/build-app.sh    # on a Mac: builds build/awaken.app without installing it
+./windows/build.sh      # on Linux or WSL: builds build/awaken.exe
 ```
 
 | Files | Role |
 |---|---|
 | `core/`: `session`, `duration`, `typing` | The rules: durations, typing, low battery |
+| `core/`: `entry` | The fields and lines of a menu the app draws itself, used on Windows |
 | `core/`: `texts` | Everything the app shows, in English and in French |
 | `core/`: `app`, `config` | The main loop and the saved setting |
 | `core/`: `services` | What the app asks of the system |
 | `macos/`: `menu_bar`, `power`, `battery`, `login`, `language` | How macOS answers |
 | `macos/`: `macos` | The macOS functions called from Blood |
+| `windows/`: `menu`, `tray`, `power`, `battery`, `login`, `language` | How Windows answers |
+| `windows/`: `layout`, `painter`, `canvas`, `eye`, `theme` | What the menu and the icon look like on Windows |
+| `windows/`: `win32` | The Windows functions called from Blood |
 
-Declare any new macOS call in `macos/macos.blood` and in the `symbols` list of `macos/package.blood`.
+Declare any new macOS call in `macos/macos.blood` and in the `symbols` list of `macos/package.blood`, and any new Windows call in `windows/win32.blood` and `windows/package.blood`.
 
 [PLAN.md](PLAN.md) explains the original choices. [RESULTS.md](RESULTS.md) lists what has been checked and what has not.
