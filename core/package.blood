@@ -1,0 +1,4 @@
+Package {
+    name: "awaken"
+    version: "0.1.0"
+}

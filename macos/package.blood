@@ -1,7 +1,8 @@
 Package {
-    name: "awaken"
+    name: "awaken.macos"
     version: "0.1.0"
     entry: "awaken.main"
+    deps: [Dep { name: "awaken", source: .Path { path: "../core" } }]
     ffi: Ffi {
         symbols: [
             "awaken_*",
@@ -33,5 +34,4 @@ Package {
         ]
         macos: Link { frameworks: ["AppKit", "Foundation", "IOKit", "ServiceManagement"] }
     }
-    toolchain: "0.0.19"
 }

@@ -4,10 +4,10 @@ set -eu
 cd "$(dirname "$0")"
 PATH="$HOME/.blood/bin:$PATH"
 
-APP=build/awaken.app
+APP=../build/awaken.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
-blood build --release -o "$APP/Contents/MacOS/awaken"
+blood build awaken.main --release -o "$APP/Contents/MacOS/awaken"
 
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>

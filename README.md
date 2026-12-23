@@ -34,15 +34,15 @@ You need a Mac with Apple Silicon and macOS 15 or newer. The app does not run on
    ```sh
    gh repo clone skidlucas/awaken
    cd awaken
-   ./build-app.sh --install
+   ./macos/build-app.sh --install
    open ~/Applications/awaken.app
    ```
 
 An eye appears in the menu bar. To have it back every time you log in, tick "Open at login" ("Lancer au démarrage") in the menu.
 
-To update, run `git pull`, then `./build-app.sh --install` and `open` again. Installing closes the running app, which ends its session.
+To update, run `git pull`, then `./macos/build-app.sh --install` and `open` again. Installing closes the running app, which ends its session.
 
-`package.blood` pins the Blood version, because the language still changes without backward compatibility.
+`workspace.blood` pins the Blood version, because the language still changes without backward compatibility.
 
 ## Use
 
@@ -72,18 +72,18 @@ rm -rf ~/Applications/awaken.app ~/Library/Application\ Support/awaken
 export PATH="$HOME/.blood/bin:$PATH"
 blood check
 blood test
-./build-app.sh    # builds build/awaken.app without installing it
+./macos/build-app.sh    # builds build/awaken.app without installing it
 ```
 
 | Files | Role |
 |---|---|
-| `session`, `duration`, `typing` | The rules: durations, typing, low battery |
-| `texts` | Everything the app shows, in English and in French |
-| `app`, `config` | The main loop and the saved setting |
-| `services` | What the app asks of the system |
-| `menu_bar`, `power`, `battery`, `login`, `language` | How macOS answers |
-| `macos` | The macOS functions called from Blood |
+| `core/`: `session`, `duration`, `typing` | The rules: durations, typing, low battery |
+| `core/`: `texts` | Everything the app shows, in English and in French |
+| `core/`: `app`, `config` | The main loop and the saved setting |
+| `core/`: `services` | What the app asks of the system |
+| `macos/`: `menu_bar`, `power`, `battery`, `login`, `language` | How macOS answers |
+| `macos/`: `macos` | The macOS functions called from Blood |
 
-Declare any new macOS call in `macos.blood` and in the `symbols` list of `package.blood`.
+Declare any new macOS call in `macos/macos.blood` and in the `symbols` list of `macos/package.blood`.
 
 [PLAN.md](PLAN.md) explains the original choices. [RESULTS.md](RESULTS.md) lists what has been checked and what has not.
