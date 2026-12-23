@@ -1,0 +1,18 @@
+namespace awaken.windows
+
+const NO_BATTERY: u8 = 128
+const UNKNOWN: u8 = 255
+
+pub layer WindowsBatteryHost: awaken.BatteryHost needs { Win } {
+    fn read() -> awaken.Battery {
+        let p = PowerStatus {}
+        if Win.power(mut p) == 0 { return awaken.Battery { percent: 100, on_battery: false } }
+        battery_of(p)
+    }
+}
+
+/// Anything Windows does not know reads as full and plugged in: it must not stop a session.
+pub fn battery_of(p: PowerStatus) -> awaken.Battery {
+    if p.flag == UNKNOWN || p.flag >= NO_BATTERY || p.percent > 100 { return awaken.Battery { percent: 100, on_battery: false } }
+    awaken.Battery { percent: p.percent.to_u32(), on_battery: p.ac == 0 }
+}

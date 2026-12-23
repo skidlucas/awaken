@@ -1,0 +1,171 @@
+/// Draws the menu into a picture kept in memory. Windows asks for the window's content at any
+/// moment, from inside a call: `wndproc` then only copies the picture.
+namespace awaken.windows
+
+/// `dc` 0 means there is no picture.
+@derive(Copy)
+pub struct Surface { dc: u64 = 0, bitmap: u64 = 0, w: i32 = 0, h: i32 = 0 }
+
+/// Kept until the scale changes.
+@derive(Copy)
+pub struct Fonts { dpi: u32 = 0, body: u64 = 0, small: u64 = 0 }
+
+const TEXT_CENTER: u32 = 0x1
+const TEXT_RIGHT: u32 = 0x2
+/// One line, centred vertically, cut with an ellipsis, `&` left alone.
+const TEXT_LINE: u32 = 0x8824
+
+const COPY: u32 = 0x00CC_0020
+const USER_DATA: i32 = -21
+
+/// Where `wndproc` finds the picture.
+pub fn picture_of(hwnd: u64) -> u64 needs { Win } { Win.data(hwnd, USER_DATA).to_u64() }
+
+pub fn Surface.resize(mut s: Surface, hwnd: u64, w: i32, h: i32) needs { Win } {
+    if s.dc != 0 && s.w == w && s.h == h { return }
+    s.drop(hwnd)
+    let screen = Win.screen(0)
+    let dc = Win.memory(screen)
+    let bitmap = Win.bitmap(screen, w, h)
+    let _ = Win.release_screen(0, screen)
+    let _ = Win.select(dc, bitmap)
+    let _ = Win.text_behind(dc, 1)
+    s = Surface { dc, bitmap, w, h }
+    let _ = Win.set_data(hwnd, USER_DATA, dc.to_i64())
+}
+
+pub fn Surface.drop(mut s: Surface, hwnd: u64) needs { Win } {
+    if s.dc == 0 { return }
+    let _ = Win.set_data(hwnd, USER_DATA, 0)
+    // In this order: Windows keeps a bitmap as long as a device context uses it.
+    let _ = Win.delete_memory(s.dc)
+    let _ = Win.delete(s.bitmap)
+    s = Surface {}
+}
+
+pub fn Fonts.scale(mut f: Fonts, dpi: u32) needs { Win } {
+    if f.dpi == dpi { return }
+    if f.body != 0 { let _ = Win.delete(f.body); let _ = Win.delete(f.small) }
+    f = Fonts { dpi, body: font(14, dpi), small: font(12, dpi) }
+}
+
+priv fn font(size: i32, dpi: u32) -> u64 needs { Win } {
+    // Default character set, ClearType.
+    Win.font(-scaled(size, dpi), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, wide("Segoe UI"))
+}
+
+pub struct Scene {
+    layout: Layout
+    entry: awaken.Entry
+    under: Option<Target>
+    theme: Theme
+    dpi: u32
+    running: bool
+    can_start: bool
+    language: awaken.Language
+}
+
+pub fn paint(s: Surface, fonts: Fonts, scene: Scene) needs { Win } {
+    let c = Canvas.new(s.w, s.h, scene.theme.back)
+    for p in scene.layout.items { shape(mut c, s.dc, fonts, scene, p) }
+    let info = BitmapInfo { w: s.w, h: -s.h }
+    let _ = Win.put_pixels(s.dc, 0, 0, s.w.to_u32(), s.h.to_u32(), 0, 0, 0, s.h.to_u32(), c.px, info, 0)
+    for p in scene.layout.items { words(s.dc, fonts, scene, p) }
+    let _ = Win.flush()
+}
+
+priv fn shape(mut c: Canvas, dc: u64, fonts: Fonts, scene: Scene, p: Placed) needs { Win } {
+    let th = scene.theme
+    let a = p.area
+    let round = scaled(4, scene.dpi).to_f64()
+    match p.piece {
+        .Rule => { c.fill(a, 0.0, th.rule) }
+        .Field { field } => {
+            let focused = scene.entry.focus == field
+            let thin = scaled(1, scene.dpi)
+            c.fill(a, round, if focused { th.accent } else { th.field_edge })
+            let below = if focused { 2 * thin } else { thin }
+            c.fill(Area { x: a.x + thin, y: a.y + thin, w: a.w - 2 * thin, h: a.h - thin - below }, round - thin.to_f64(), th.field)
+            if !focused { return }
+            let w = text_width(dc, fonts.body, scene.entry.text_in(field))
+            let left = a.x + (a.w - w) / 2
+            let top = a.y + scaled(7, scene.dpi)
+            let tall = a.h - scaled(14, scene.dpi)
+            if scene.entry.selected && w > 0 {
+                c.fill(Area { x: left - thin, y: top, w: w + 2 * thin, h: tall }, 0.0, th.selection)
+            } else {
+                c.fill(Area { x: left + w, y: top, w: thin, h: tall }, 0.0, th.text)
+            }
+        }
+        .Button => {
+            let over = scene.under == .Some(.Button)
+            c.fill(a, round, if !can_submit(scene) { th.rule } else if over { mix(th.accent, th.back, 0.12) } else { th.accent })
+        }
+        .Line { event, ticked, enabled, .. } => {
+            if enabled && scene.entry.line == .Some(event) { c.fill(a, round, th.hover) }
+            if ticked {
+                let unit = scene.dpi.to_f64() / 96.0
+                let x = a.x.to_f64() + 11.0 * unit
+                let y = a.y.to_f64() + a.h.to_f64() / 2.0
+                c.line(x, y, x + 3.5 * unit, y + 3.5 * unit, 1.4 * unit, th.text)
+                c.line(x + 3.5 * unit, y + 3.5 * unit, x + 10.5 * unit, y - 4.0 * unit, 1.4 * unit, th.text)
+            }
+        }
+        .Heading { .. } | .Unit { .. } => {}
+    }
+}
+
+priv fn words(dc: u64, fonts: Fonts, scene: Scene, p: Placed) needs { Win } {
+    let th = scene.theme
+    let a = p.area
+    match p.piece {
+        .Rule => {}
+        .Heading { text } => { write(dc, fonts.body, text, a, th.faint, 0) }
+        .Unit { text } => { write(dc, fonts.small, text, a, th.faint, TEXT_CENTER) }
+        .Field { field } => {
+            let typed = scene.entry.text_in(field)
+            if typed != "" { write(dc, fonts.body, typed, a, th.text, TEXT_CENTER) }
+            else if scene.entry.focus != field { write(dc, fonts.body, "0", a, th.off, TEXT_CENTER) }
+        }
+        .Button => {
+            let color = if can_submit(scene) { th.on_accent } else { th.off }
+            write(dc, fonts.body, scene.entry.button_text(scene.running, scene.language), a, color, TEXT_CENTER)
+        }
+        .Line { text, keys, enabled, .. } => {
+            let left = scaled(32, scene.dpi)
+            let right = scaled(12, scene.dpi)
+            let inner = Area { x: a.x + left, y: a.y, w: a.w - left - right, h: a.h }
+            write(dc, fonts.body, text, inner, if enabled { th.text } else { th.off }, 0)
+            if keys != "" { write(dc, fonts.small, keys, inner, th.faint, TEXT_RIGHT) }
+        }
+    }
+}
+
+priv fn can_submit(scene: Scene) -> bool { scene.entry.typed_minutes() > 0 && (scene.running || scene.can_start) }
+
+priv fn write(dc: u64, font: u64, text: str, a: Area, color: u32, how: u32) needs { Win } {
+    let _ = Win.select(dc, font)
+    // Windows wants blue first.
+    let _ = Win.text_color(dc, ((color & 0xFF) << 16) | (color & 0xFF00) | (color >> 16))
+    let units = wide(text)
+    let area = Rect { left: a.x, top: a.y, right: a.x + a.w, bottom: a.y + a.h }
+    let _ = Win.text(dc, units, -1, mut area, TEXT_LINE | how)
+}
+
+priv fn text_width(dc: u64, font: u64, text: str) -> i32 needs { Win } {
+    let _ = Win.select(dc, font)
+    let units = wide(text)
+    let size = Point {}
+    let _ = Win.text_size(dc, units, (units.len() - 1).to_i32(), mut size)
+    size.x
+}
+
+/// The answer to `WM_PAINT`.
+pub fn show_picture(hwnd: u64) needs { Win } {
+    let p = PaintStruct {}
+    let dc = Win.begin_paint(hwnd, mut p)
+    let picture = picture_of(hwnd)
+    let a = p.area
+    if picture != 0 { let _ = Win.copy(dc, a.left, a.top, a.right - a.left, a.bottom - a.top, picture, a.left, a.top, COPY) }
+    let _ = Win.end_paint(hwnd, p)
+}

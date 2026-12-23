@@ -1,0 +1,10 @@
+namespace awaken.windows
+
+pub layer WindowsLanguageHost: awaken.LanguageHost needs { Win } { fn read() -> awaken.Language { system_language() } }
+
+/// The language Windows shows its own menus in.
+pub fn system_language() -> awaken.Language needs { Win } {
+    let out: Vec<u16> = std.Vec.filled<u16>(85, 0)
+    if Win.language_name(Win.ui_language().to_u32(), mut out, 85, 0) == 0 { return .English }
+    awaken.Language.from_code(text_of(out))
+}

@@ -1,0 +1,82 @@
+/// The icon, computed for the exact size the taskbar asks.
+namespace awaken.windows
+
+@derive(Copy, Eq, Show)
+pub enum Look {
+    /// The outline of an eye.
+    Idle,
+    /// The same, filled: a session is running.
+    Awake,
+    /// A warning triangle over the outline: the battery got in the way.
+    Warning,
+}
+
+const AMBER: u32 = 0xFFB900
+const BLACK: u32 = 0x1A1A1A
+/// Points looked at along each side of a pixel.
+const SAMPLES: u64 = 6
+
+/// `size` rows of `size` pixels, as `0xAARRGGBB`.
+pub fn eye(size: u32, look: Look, color: u32) -> Vec<u32> {
+    let out: Vec<u32> = []
+    let step = 1.0 / (size.to_f64() * SAMPLES.to_f64())
+    for y in 0..size.to_u64() {
+        for x in 0..size.to_u64() {
+            let hits: u64 = 0
+            let total: (u64, u64, u64) = (0, 0, 0)
+            for j in 0..SAMPLES {
+                for i in 0..SAMPLES {
+                    let px = ((x * SAMPLES + i).to_f64() + 0.5) * step
+                    let py = ((y * SAMPLES + j).to_f64() + 0.5) * step
+                    if color_at(px, py, look, color) is .Some(c) {
+                        hits += 1
+                        total.0 += (c >> 16).to_u64() & 0xFF
+                        total.1 += (c >> 8).to_u64() & 0xFF
+                        total.2 += c.to_u64() & 0xFF
+                    }
+                }
+            }
+            out.push(if hits == 0 { 0u32 } else {
+                let alpha = hits * 255 / (SAMPLES * SAMPLES)
+                ((alpha << 24) | ((total.0 / hits) << 16) | ((total.1 / hits) << 8) | (total.2 / hits)).to_u32()
+            })
+        }
+    }
+    out
+}
+
+/// What lies at a point of the unit square.
+priv fn color_at(x: f64, y: f64, look: Look, color: u32) -> Option<u32> {
+    if look is .Warning {
+        let edge = in_triangle(x, y)
+        if edge > 0.0 { return .Some(if in_mark(x, y) { BLACK } else { AMBER }) }
+        // Sets the triangle apart from the eye.
+        if edge > -0.07 { return .None }
+    }
+    // The outline is where two circles meet, one above and one below.
+    let dx = x - 0.5
+    let dy = if y > 0.5 { y - 0.5 } else { 0.5 - y }
+    let inside = RADIUS - (dx * dx + (dy + RADIUS - HALF_HEIGHT) * (dy + RADIUS - HALF_HEIGHT)).sqrt()
+    if inside < 0.0 { return .None }
+    let from_center = (dx * dx + dy * dy).sqrt()
+    let drawn = match look {
+        .Awake => from_center < 0.115 || from_center > 0.205
+        .Idle | .Warning => from_center < 0.145 || inside < 0.085
+    }
+    if drawn { .Some(color) } else { .None }
+}
+
+const HALF_WIDTH: f64 = 0.5
+const HALF_HEIGHT: f64 = 0.33
+const RADIUS: f64 = (0.25 + 0.1089) / 0.66
+
+/// How deep a point is inside the triangle at the bottom right. Negative outside.
+priv fn in_triangle(x: f64, y: f64) -> f64 {
+    let dx = if x > 0.71 { x - 0.71 } else { 0.71 - x }
+    // 0.88 and 0.47 make the slanted sides' distance a real one.
+    std.num.min<f64>(0.98 - y, (y - 0.44) * 0.47 - dx * 0.88)
+}
+
+priv fn in_mark(x: f64, y: f64) -> bool {
+    x > 0.675 && x < 0.745 && (y > 0.62 && y < 0.80 || y > 0.85 && y < 0.92)
+}

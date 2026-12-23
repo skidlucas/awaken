@@ -1,0 +1,60 @@
+/// The icon in the notification area.
+namespace awaken.windows
+
+const NOTIFY_ADD: u32 = 0
+const NOTIFY_MODIFY: u32 = 1
+const NOTIFY_DELETE: u32 = 2
+const NOTIFY_VERSION: u32 = 4
+/// Callback, icon, tooltip, and the plain tooltip, which version 4 hides by default.
+const NOTIFY_FLAGS: u32 = 0x87
+
+/// False when there is no notification area, as when Explorer is still starting.
+pub fn show_icon(hwnd: u64, was_added: bool, tip: str, look: Look) -> bool needs { Win } {
+    let icon = make_icon(look)
+    let d = IconData { hwnd, flags: NOTIFY_FLAGS, callback: ICON_MESSAGE, icon, version: 4 }
+    let i: u64 = 0
+    // 127 units and the final zero.
+    for unit in std.utf16.utf8_to_utf16(tip) { if i < 127 { d.tip[i] = unit; i += 1 } }
+    let done = was_added && Win.notify(NOTIFY_MODIFY, d) != 0
+    if !done {
+        // After a restart of Explorer the icon may or may not be known already.
+        done = Win.notify(NOTIFY_ADD, d) != 0 || Win.notify(NOTIFY_MODIFY, d) != 0
+        if done { let _ = Win.notify(NOTIFY_VERSION, d) }
+    }
+    // Explorer keeps its own copy.
+    let _ = Win.destroy_icon(icon)
+    done
+}
+
+pub fn remove_icon(hwnd: u64) needs { Win } { let _ = Win.notify(NOTIFY_DELETE, IconData { hwnd }) }
+
+/// The icon's place on screen, or the mouse's when Windows does not tell.
+pub fn icon_anchor(hwnd: u64) -> Rect needs { Win } {
+    let r = Rect {}
+    if Win.icon_place(IconId { hwnd }, mut r) == 0 { return r }
+    let p = Point {}
+    let _ = Win.cursor(mut p)
+    Rect { left: p.x, top: p.y, right: p.x, bottom: p.y }
+}
+
+pub fn mouse_is_on_icon(hwnd: u64) -> bool needs { Win } {
+    let r = Rect {}
+    let p = Point {}
+    if Win.icon_place(IconId { hwnd }, mut r) != 0 || Win.cursor(mut p) == 0 { return false }
+    p.x >= r.left && p.x < r.right && p.y >= r.top && p.y < r.bottom
+}
+
+priv fn make_icon(look: Look) -> u64 needs { Win } {
+    let taskbar = Win.find(wide("Shell_TrayWnd"), 0)
+    let dpi = if taskbar == 0 { 96u32 } else { Win.window_dpi(taskbar) }
+    // SM_CXSMICON
+    let size = std.num.clamp<i32>(Win.metric(49, dpi), 16, 64)
+    let px = eye(size.to_u32(), look, if taskbar_is_light() { 0x1A1A1A } else { 0xFFFFFF })
+    let color = Win.bitmap_of(size, size, 1, 32, px)
+    // Ignored as the colours carry their own transparency, but required.
+    let mask = Win.bitmap_of(size, size, 1, 1, std.Vec.filled<u32>((size * size).to_u64(), 0))
+    let icon = Win.create_icon(IconInfo { mask, color })
+    let _ = Win.delete(color)
+    let _ = Win.delete(mask)
+    icon
+}

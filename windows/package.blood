@@ -1,0 +1,27 @@
+Package {
+    name: "awaken.windows"
+    version: "0.1.0"
+    entry: "awaken.windows.main"
+    deps: [Dep { name: "awaken", source: .Path { path: "../core" } }]
+    ffi: Ffi {
+        symbols: [
+            "awaken_wndproc", "GetModuleHandleW", "RegisterClassExW", "CreateWindowExW", "DestroyWindow",
+            "FindWindowW", "DefWindowProcW", "PostMessageW", "PeekMessageW", "TranslateMessage",
+            "DispatchMessageW", "MsgWaitForMultipleObjectsEx", "RegisterWindowMessageW",
+            "ChangeWindowMessageFilterEx", "ShowWindow", "SetWindowPos", "SetForegroundWindow",
+            "GetForegroundWindow", "SetFocus", "SetWindowLongPtrW", "GetWindowLongPtrW",
+            "DwmSetWindowAttribute", "GetKeyState", "GetCursorPos", "LoadCursorW", "TrackMouseEvent",
+            "MessageBeep", "GetTickCount64", "MonitorFromPoint", "GetMonitorInfoW", "GetDpiForMonitor",
+            "GetDpiForWindow", "GetSystemMetricsForDpi", "Shell_NotifyIconW", "Shell_NotifyIconGetRect",
+            "CreateIconIndirect", "DestroyIcon", "BeginPaint", "EndPaint", "InvalidateRect", "GetDC",
+            "ReleaseDC", "CreateCompatibleDC", "DeleteDC", "CreateCompatibleBitmap", "CreateBitmap",
+            "SelectObject", "DeleteObject", "BitBlt", "SetDIBitsToDevice", "CreateFontW", "SetTextColor",
+            "SetBkMode", "DrawTextW", "GetTextExtentPoint32W", "GdiFlush", "PowerCreateRequest",
+            "PowerSetRequest", "PowerClearRequest", "GetSystemPowerStatus", "RegGetValueW", "RegSetKeyValueW",
+            "RegDeleteKeyValueW", "GetUserDefaultUILanguage", "LCIDToLocaleName", "ShellExecuteW",
+            "GetModuleFileNameW", "LocalAlloc", "LocalFree", "RtlMoveMemory", "CreateMutexW", "CloseHandle",
+            "GetLastError",
+        ]
+        windows: Link { libs: ["user32", "gdi32", "shell32", "advapi32", "dwmapi", "shcore"] }
+    }
+}

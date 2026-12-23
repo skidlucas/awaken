@@ -1,0 +1,338 @@
+/// The icon's menu. A menu of Windows cannot hold fields, so this is a small window which looks and
+/// behaves like one.
+namespace awaken.windows
+
+pub const CLASS: str = "awaken.menu"
+
+// The app's own messages. Windows sends some news by calling `wndproc` directly, which has no
+// access to the app's state: it posts them back for the loop to read.
+pub const ICON_MESSAGE: u32 = 0x8001
+pub const NEWS: u32 = 0x8002
+pub const QUIT_MESSAGE: u32 = 0x8003
+
+const NEWS_LEFT: u64 = 1
+const NEWS_WOKE: u64 = 2
+const NEWS_CHECK: u64 = 3
+const NEWS_LOOKS: u64 = 4
+const NEWS_EXPLORER: u64 = 5
+const NEWS_CLOSE: u64 = 6
+
+const WM_ACTIVATE: u32 = 0x06
+const WM_PAINT: u32 = 0x0F
+const WM_CLOSE: u32 = 0x10
+const WM_ERASEBKGND: u32 = 0x14
+const WM_ENDSESSION: u32 = 0x16
+const WM_SETTINGCHANGE: u32 = 0x1A
+const WM_TIMECHANGE: u32 = 0x1E
+const WM_DISPLAYCHANGE: u32 = 0x7E
+const WM_CONTEXTMENU: u32 = 0x7B
+const WM_KEYDOWN: u32 = 0x100
+const WM_CHAR: u32 = 0x102
+const WM_SYSCOMMAND: u32 = 0x112
+const WM_MOUSEMOVE: u32 = 0x200
+const WM_LBUTTONDOWN: u32 = 0x201
+const WM_LBUTTONUP: u32 = 0x202
+const WM_POWERBROADCAST: u32 = 0x218
+const WM_MOUSELEAVE: u32 = 0x2A3
+const WM_DPICHANGED: u32 = 0x2E0
+const ICON_CLICKED: u64 = 0x400
+const ICON_KEYED: u64 = 0x401
+
+const POWER_CHANGED: u64 = 0xA
+const POWER_WOKE: u64 = 0x12
+
+const FOREVER: u32 = 0xFFFF_FFFF
+/// Before trying again to add the icon, while Explorer starts.
+const ICON_RETRY_MS: u64 = 2000
+
+pub struct Ui {
+    hwnd: u64
+    tip: str = "awaken"
+    look: Look = .Idle
+    icon_added: bool = false
+    view: awaken.MenuView
+    starts_at_login: bool = false
+    visible: bool = false
+    entry: awaken.Entry = awaken.Entry {}
+    under: Option<Target> = .None
+    layout: Layout
+    anchor: Rect = Rect {}
+    dpi: u32 = 96
+    surface: Surface = Surface {}
+    fonts: Fonts = Fonts {}
+    /// What the main loop has still to be told, in order.
+    pending: Vec<awaken.Event>
+    opened_at: u64 = 0
+    /// Until then, a click on the icon is the one that has just closed the menu.
+    closing_click_until: u64 = 0
+}
+
+pub layer WindowsMenuBar: awaken.MenuBar needs { Win } {
+    let ui: std.sync.Shared<std.sync.Mutex<Ui>> = open_ui()
+    fn beep() { let _ = Win.beep(0) }
+    fn set_title(title: str, warn: bool) {
+        // An icon has no text beside it on Windows: the time left goes to the tooltip.
+        let tip = if warn { awaken.texts(system_language()).battery_alert } else if title == "" { "awaken" } else { "awaken: $title" }
+        let look: Look = if warn { .Warning } else if title == "" { .Idle } else { .Awake }
+        std.sync.Shared.with_mutex<Ui, ()>(ui, |mut u: Ui| {
+            u.tip = tip.clone()
+            u.look = look
+            u.refresh_icon()
+        })
+    }
+    fn set_menu(m: awaken.MenuView) {
+        std.sync.Shared.with_mutex<Ui, ()>(ui, |mut u: Ui| {
+            u.view = m.clone()
+            if u.visible { u.arrange() }
+        })
+    }
+    fn next_event(timeout: Option<std.time.Duration>) -> awaken.Event {
+        std.sync.Shared.with_mutex<Ui, awaken.Event>(ui, |mut u: Ui| { u.next(timeout) })
+    }
+}
+
+priv fn open_ui() -> std.sync.Shared<std.sync.Mutex<Ui>> needs { Win } {
+    let instance = Win.module(0)
+    let class = wide_at(CLASS)
+    // IDC_ARROW
+    let _ = Win.register(WndClass { proc: Win.wndproc_cb(), instance, cursor: Win.load_cursor(0, 32512), class_name: class })
+    // A popup which stays above the others and out of the taskbar.
+    let hwnd = Win.create(0x88, wide(CLASS), wide("awaken"), 0x8000_0000, 0, 0, 0, 0, 0, 0, instance, 0)
+    // DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND: Windows 10 ignores it.
+    let round: u32 = 2
+    let _ = Win.set_frame(hwnd, 33, mut round, 4)
+    // Explorer runs with fewer rights than an app started as administrator.
+    for m in [explorer_started(), ICON_MESSAGE] { let _ = Win.let_through(hwnd, m, 1, 0) }
+    let view = awaken.MenuView { until: .None, keep_screen: false, notice: .None, can_start: true }
+    std.sync.Shared.new_mutex<Ui>(Ui { hwnd, view, layout: Layout { items: [], w: 0, h: 0 }, pending: [] })
+}
+
+/// Explorer sends it once its taskbar is back.
+priv fn explorer_started() -> u32 needs { Win } { Win.named_message(wide("TaskbarCreated")) }
+
+priv fn Ui.refresh_icon(mut u: Ui) needs { Win } { u.icon_added = show_icon(u.hwnd, u.icon_added, u.tip, u.look) }
+
+priv fn Ui.next(mut u: Ui, timeout: Option<std.time.Duration>) -> awaken.Event needs { Win } {
+    // The main loop has just applied the last choice, which may have changed this setting.
+    if u.visible { u.refresh_login() }
+    // One end for the whole call, or moving the mouse would keep putting it off. This clock advances
+    // by steps of 16 ms: without the margin, the loop would often wake up twice.
+    let until: Option<u64> = if timeout is .Some(d) {
+        .Some(Win.ticks() + ((std.num.max<i64>(d.ns, 0) + 999_999) / 1_000_000).to_u64() + 16)
+    } else { .None }
+    while true {
+        if u.pending.len() > 0 {
+            let ev = u.pending[0]
+            let _ = u.pending.remove(0) ?? ev
+            if ev is .Quit { remove_icon(u.hwnd) }
+            return ev
+        }
+        let now = Win.ticks()
+        if until is .Some(end) { if now >= end { return .Tick } }
+        let m = Msg {}
+        if Win.peek(mut m, 0, 0, 0, 1) != 0 { u.handle(m); continue }
+        let left = if until is .Some(end) { (end - now).to_u32() } else { FOREVER }
+        if !u.icon_added {
+            left = std.num.min<u32>(left, ICON_RETRY_MS.to_u32())
+        }
+        // Any message at all, even one already seen in the queue.
+        if Win.wait(0, 0, left, 0x4FF, 4) == 0x102 && !u.icon_added { u.refresh_icon() }
+    }
+    .Tick
+}
+
+priv fn Ui.handle(mut u: Ui, m: Msg) needs { Win } {
+    if m.message == ICON_MESSAGE { u.icon_event((m.l & 0xFFFF).to_u64()); return }
+    if m.message == NEWS { u.news(m.w); return }
+    if m.message == QUIT_MESSAGE { u.choose(.Quit); return }
+    if u.visible {
+        if m.message == WM_KEYDOWN {
+            if special_key(m.w) is .Some(key) { u.press(key); return }
+        }
+        if m.message == WM_CHAR {
+            // Control characters and halves of emoji.
+            if m.w >= 0x20 && m.w != 0x7F && (m.w < 0xD800 || m.w > 0xDFFF) { u.press(.Text { typed: std.text.from_scalar(m.w.to_u32()) }) }
+            return
+        }
+        if m.message == WM_MOUSEMOVE { u.move_mouse(u.layout.at(low(m.l), high(m.l))); return }
+        if m.message == WM_MOUSELEAVE { u.move_mouse(.None); return }
+        if m.message == WM_LBUTTONDOWN {
+            if u.layout.at(low(m.l), high(m.l)) is .Some(.Field { field }) { u.entry.click_field(field); u.draw() }
+            return
+        }
+        if m.message == WM_LBUTTONUP {
+            match u.layout.at(low(m.l), high(m.l)) {
+                .Some(.Button) => { u.answer(u.entry.submit()) }
+                .Some(.Line { event }) => { u.choose(event) }
+                .Some(.Field { .. }) | .None => {}
+            }
+            return
+        }
+    }
+    let _ = Win.translate(m)
+    let _ = Win.dispatch(m)
+}
+
+priv fn special_key(code: u64) -> Option<awaken.Key> needs { Win } {
+    let ctrl = Win.key_state(0x11) < 0
+    // AltGr counts as Ctrl and Alt together.
+    let alt = Win.key_state(0x12) < 0
+    if code == 0x08 { .Some(.Erase) }
+    else if code == 0x09 { .Some(if Win.key_state(0x10) < 0 { .Previous } else { .Next }) }
+    else if code == 0x0D { .Some(.Enter) }
+    else if code == 0x1B { .Some(.Escape) }
+    else if code == 0x26 { .Some(.Up) }
+    else if code == 0x28 { .Some(.Down) }
+    else if code == 0x53 && ctrl && !alt { .Some(.StopKey) }
+    else if code == 0x51 && ctrl && !alt { .Some(.QuitKey) }
+    else { .None }
+}
+
+priv fn Ui.press(mut u: Ui, key: awaken.Key) needs { Win } { u.answer(u.entry.press(key, u.layout.lines())) }
+
+priv fn Ui.answer(mut u: Ui, p: awaken.Pressed) needs { Win } {
+    match p {
+        .Changed => { u.draw() }
+        .Refused => { let _ = Win.beep(0) }
+        .Ignored => {}
+        .Close => { u.close() }
+        .Choose { event } => { u.choose(event) }
+    }
+}
+
+priv fn Ui.choose(mut u: Ui, event: awaken.Event) needs { Win } {
+    // When the user switched it off in Settings, the click opens them, over the menu.
+    let option = event is .ToggleScreen || event is .ToggleLogin && !login_is_blocked()
+    if u.visible {
+        if option && u.entry.typed_minutes() > 0 { u.entry.after_option(); u.draw() } else { u.close() }
+    }
+    u.pending.push(event)
+}
+
+priv fn Ui.move_mouse(mut u: Ui, target: Option<Target>) needs { Win } {
+    if target == u.under { return }
+    // Asks Windows to tell when the mouse leaves the window.
+    if u.under is .None { let t = TrackMouse { hwnd: u.hwnd }; let _ = Win.track(mut t) }
+    u.under = target
+    if target is .Some(.Line { event }) { u.entry.hover(.Some(event)) } else { u.entry.hover(.None) }
+    u.draw()
+}
+
+priv fn Ui.icon_event(mut u: Ui, what: u64) needs { Win } {
+    if what != ICON_CLICKED && what != ICON_KEYED && what != WM_CONTEXTMENU.to_u64() { return }
+    let now = Win.ticks()
+    if u.visible {
+        // Windows announces Enter on the icon twice.
+        if what != ICON_KEYED || now > u.opened_at + 500 { u.close() }
+        return
+    }
+    let was_closing = now < u.closing_click_until
+    u.closing_click_until = 0
+    if !was_closing || what == ICON_KEYED { u.open() }
+}
+
+priv fn Ui.news(mut u: Ui, what: u64) needs { Win } {
+    if what == NEWS_WOKE { u.pending.push(.Resume) }
+    if what == NEWS_CHECK { u.pending.push(.Tick) }
+    if what == NEWS_LOOKS { u.refresh_icon(); if u.visible { u.arrange() } }
+    if what == NEWS_EXPLORER { u.icon_added = false; u.refresh_icon() }
+    if what == NEWS_CLOSE { u.close() }
+    // Old news when the menu has been opened again since.
+    if what == NEWS_LEFT && u.visible && Win.foreground() != u.hwnd {
+        u.close()
+        // The mouse button went down on the icon, and coming back up will count as a click.
+        if mouse_is_on_icon(u.hwnd) { u.closing_click_until = Win.ticks() + 1000 }
+    }
+}
+
+priv fn Ui.open(mut u: Ui) needs { Win } {
+    u.entry = awaken.Entry {}
+    u.under = .None
+    u.starts_at_login = starts_at_login()
+    u.anchor = icon_anchor(u.hwnd)
+    u.visible = true
+    u.opened_at = Win.ticks()
+    u.arrange()
+    let _ = Win.show(u.hwnd, 5)
+    let _ = Win.set_foreground(u.hwnd)
+    let _ = Win.set_focus(u.hwnd)
+    // The battery may have changed without Windows telling.
+    u.pending.push(.Tick)
+}
+
+priv fn Ui.close(mut u: Ui) needs { Win } {
+    if !u.visible { return }
+    u.visible = false
+    let _ = Win.show(u.hwnd, 0)
+    u.surface.drop(u.hwnd)
+    u.pending.push(.MenuClosed)
+}
+
+priv fn Ui.refresh_login(mut u: Ui) needs { Win } {
+    let on = starts_at_login()
+    if on != u.starts_at_login { u.starts_at_login = on; u.arrange() }
+}
+
+/// Sizes and places the window for what it has to show, then draws it.
+priv fn Ui.arrange(mut u: Ui) needs { Win } {
+    let middle = Point { x: (u.anchor.left + u.anchor.right) / 2, y: (u.anchor.top + u.anchor.bottom) / 2 }
+    let screen = Win.monitor_at(packed(middle), 2)
+    let info = MonitorInfo {}
+    let _ = Win.monitor(screen, mut info)
+    let dpi: u32 = 96
+    let same: u32 = 96
+    let _ = Win.monitor_dpi(screen, 0, mut dpi, mut same)
+    u.dpi = dpi
+    u.layout = Layout.of(u.view, u.starts_at_login, dpi, system_language())
+    u.entry.keep_line(u.layout.lines())
+    let at = place(u.anchor, info.all, info.work, u.layout.w, u.layout.h, scaled(8, dpi))
+    u.surface.resize(u.hwnd, u.layout.w, u.layout.h)
+    u.draw()
+    // Above all windows, without activating.
+    let _ = Win.move_to(u.hwnd, -1, at.x, at.y, u.layout.w, u.layout.h, 0x10)
+}
+
+priv fn Ui.draw(mut u: Ui) needs { Win } {
+    u.fonts.scale(u.dpi)
+    paint(u.surface, u.fonts, Scene {
+        layout: u.layout.clone(), entry: u.entry.clone(), under: u.under, theme: app_theme(), dpi: u.dpi,
+        running: u.view.until is .Some(_), can_start: u.view.can_start, language: system_language(),
+    })
+    let _ = Win.invalidate(u.hwnd, 0, 0)
+}
+
+priv fn packed(p: Point) -> u64 { (bits(p.y) << 32) | bits(p.x) }
+
+priv fn bits(n: i32) -> u64 { (n.to_i64() & 0xFFFF_FFFF).to_u64() }
+
+// The mouse's place, in the two signed halves of a message's last value.
+priv fn low(l: i64) -> i32 { signed(l & 0xFFFF) }
+priv fn high(l: i64) -> i32 { signed((l >> 16) & 0xFFFF) }
+priv fn signed(half: i64) -> i32 { (if half >= 0x8000 { half - 0x10000 } else { half }).to_i32() }
+
+/// Called by Windows. It must answer at once, and knows nothing of the app's state.
+@c_fn("awaken_wndproc") pub fn wndproc(h: u64, m: u32, w: u64, l: i64) -> i64 {
+    provide { Win } {
+        if m == WM_PAINT { show_picture(h); return 0 }
+        if m == WM_ERASEBKGND { return 1 }
+        // Also comes here when Explorer sends it instead of posting it.
+        if m == ICON_MESSAGE { let _ = Win.post(h, m, w, l); return 0 }
+        if m == WM_CLOSE { tell(h, NEWS_CLOSE); return 0 }
+        if m == WM_ACTIVATE && (w & 0xFFFF) == 0 { tell(h, NEWS_LEFT); return 0 }
+        if m == WM_POWERBROADCAST {
+            if w == POWER_WOKE { tell(h, NEWS_WOKE) }
+            if w == POWER_CHANGED { tell(h, NEWS_CHECK) }
+            return 1
+        }
+        if m == WM_TIMECHANGE { tell(h, NEWS_CHECK); return 0 }
+        if m == WM_SETTINGCHANGE || m == WM_DISPLAYCHANGE || m == WM_DPICHANGED { tell(h, NEWS_LOOKS); return 0 }
+        // Windows ends the app right after this answer.
+        if m == WM_ENDSESSION && w != 0 { remove_icon(h); return 0 }
+        // Alt alone would put the window in the state where it waits for a menu.
+        if m == WM_SYSCOMMAND && (w & 0xFFF0) == 0xF100 { return 0 }
+        if m >= 0xC000 && m == explorer_started() { tell(h, NEWS_EXPLORER); return 0 }
+        Win.def(h, m, w, l)
+    }
+}
+
+priv fn tell(h: u64, what: u64) needs { Win } { let _ = Win.post(h, NEWS, what, 0) }

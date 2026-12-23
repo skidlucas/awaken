@@ -1,0 +1,33 @@
+namespace awaken.windows
+
+const RUN: str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run"
+/// Where Windows notes what the user switched off in Settings. Undocumented, so only ever read.
+const APPROVED: str = "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run"
+const NAME: str = "awaken"
+
+pub fn starts_at_login() -> bool needs { Win } { is_registered() && !login_is_blocked() }
+
+/// Switched off by the user in Settings: only they can switch it back on, there.
+pub fn login_is_blocked() -> bool needs { Win } {
+    if !is_registered() { return false }
+    if setting(APPROVED, NAME) is .Some(units) { units.len() > 0 && units[0] % 2 == 1 } else { false }
+}
+
+/// Another copy of the app registered under the same name does not count.
+priv fn is_registered() -> bool needs { Win } {
+    if setting(RUN, NAME) is .Some(units) { text_of(units) == own_command() } else { false }
+}
+
+priv fn own_command() -> str needs { Win } {
+    let out: Vec<u16> = std.Vec.filled<u16>(512, 0)
+    let _ = Win.program(0, mut out, 511)
+    "\"${text_of(out)}\""
+}
+
+pub layer WindowsLoginItem: awaken.LoginItem needs { Win } {
+    fn toggle() fails { awaken.LoginError } {
+        if login_is_blocked() { let _ = Win.open(0, 0, wide("ms-settings:startupapps"), 0, 0, 1); return }
+        let status = if is_registered() { delete_setting(RUN, NAME) } else { write_text_setting(RUN, NAME, own_command()) }
+        if status != 0 { fail awaken.LoginError { status: status.to_i64() } }
+    }
+}

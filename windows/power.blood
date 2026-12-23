@@ -1,0 +1,52 @@
+namespace awaken.windows
+
+const REQUEST_DISPLAY: i32 = 0
+const REQUEST_SYSTEM: i32 = 1
+const NO_REQUEST: u64 = 0xFFFF_FFFF_FFFF_FFFF
+
+@derive(Copy)
+struct Request { id: u32, handle: u64, keep_screen: bool }
+
+struct Requests { last_id: u32, open: Vec<Request> }
+
+/// Windows never drops a request by itself while the app runs: the main loop releases it on time.
+pub layer WindowsPower: awaken.Power needs { Win } {
+    // Two are open for a moment, when one replaces the other.
+    let requests: std.sync.Shared<std.sync.Mutex<Requests>> = std.sync.Shared.new_mutex<Requests>(Requests { last_id: 0, open: [] })
+    fn hold(_seconds: u64, keep_screen: bool) -> awaken.Hold fails { awaken.PowerError } {
+        let text = wide_at("awaken is keeping the computer awake")
+        let handle = Win.request(Reason { text })
+        if handle == NO_REQUEST { let code = last_error(); let _ = Win.free(text); fail awaken.PowerError { code } }
+        let _ = Win.free(text)
+        // Microsoft asks for both when the screen must stay on.
+        let held = Win.request_set(handle, REQUEST_SYSTEM) != 0 && (!keep_screen || Win.request_set(handle, REQUEST_DISPLAY) != 0)
+        if !held {
+            let code = last_error()
+            // Closing the handle also drops what was set.
+            let _ = Win.close(handle)
+            fail awaken.PowerError { code }
+        }
+        let id = std.sync.Shared.with_mutex<Requests, u32>(requests, |mut r: Requests| {
+            r.last_id += 1
+            r.open.push(Request { id: r.last_id, handle, keep_screen })
+            r.last_id
+        })
+        awaken.Hold { id }
+    }
+    /// The request has no end of its own to move.
+    fn extend(_h: awaken.Hold, _seconds: u64) fails { awaken.PowerError } {}
+    fn release(h: awaken.Hold) fails { awaken.PowerError } {
+        let found = std.sync.Shared.with_mutex<Requests, Option<Request>>(requests, |mut r: Requests| {
+            let out: Option<Request> = .None
+            for x in r.open { if x.id == h.id { out = .Some(x) } }
+            r.open.retain({ (x: Request) -> bool => x.id != h.id })
+            out
+        })
+        let .Some(r) = found else { return }
+        if r.keep_screen { let _ = Win.request_clear(r.handle, REQUEST_DISPLAY) }
+        let _ = Win.request_clear(r.handle, REQUEST_SYSTEM)
+        if Win.close(r.handle) == 0 { fail awaken.PowerError { code: last_error() } }
+    }
+}
+
+priv fn last_error() -> i32 needs { Win } { std.num.min<u32>(Win.error(), 0x7FFF_FFFF).to_i32() }

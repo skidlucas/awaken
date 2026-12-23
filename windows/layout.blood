@@ -1,0 +1,122 @@
+/// Where everything goes in the menu. Pure logic: `menu.blood` draws it.
+namespace awaken.windows
+
+@derive(Eq, Show)
+pub enum Piece {
+    Heading { text: str },
+    Rule,
+    Field { field: i64 },
+    Unit { text: str },
+    Button,
+    Line { event: awaken.Event, text: str, keys: str, ticked: bool, enabled: bool },
+}
+
+@derive(Eq, Show)
+pub struct Placed { piece: Piece, area: Area }
+
+pub struct Layout { items: Vec<Placed>, w: i32, h: i32 }
+
+/// What the mouse can act on.
+@derive(Copy, Eq, Show)
+pub enum Target { Field { field: i64 }, Button, Line { event: awaken.Event } }
+
+// In pixels at 100%.
+const MENU_WIDTH: i32 = 288
+const EDGE: i32 = 4
+const SIDE: i32 = 14
+const FIELD_GAP: i32 = 10
+const LINE_HEIGHT: i32 = 32
+
+pub fn scaled(n: i32, dpi: u32) -> i32 { ((n.to_i64() * dpi.to_i64() + 48) / 96).to_i32() }
+
+pub fn Layout.of(m: awaken.MenuView, starts_at_login: bool, dpi: u32, l: awaken.Language) -> Layout {
+    let t = awaken.texts(l)
+    let out = Layout { items: [], w: scaled(MENU_WIDTH, dpi), h: scaled(EDGE, dpi) }
+    let running = m.until is .Some(_)
+    let heading = if running { m.until.clone() } else { m.notice.clone() }
+    if heading is .Some(text) {
+        out.add(.Heading { text: text.clone() }, LINE_HEIGHT, SIDE, dpi)
+        out.rule(dpi)
+    }
+    out.fields(t, dpi)
+    out.rule(dpi)
+    if running {
+        out.line(.Stop, t.stop, "Ctrl+S", false, true, dpi)
+    } else {
+        for choice in [(t.half_hour, 30u32), (t.one_hour, 60u32), (t.two_hours, 120u32), (t.four_hours, 240u32)] {
+            out.line(.Add { minutes: choice.1 }, choice.0, "", false, m.can_start, dpi)
+        }
+    }
+    out.rule(dpi)
+    out.line(.ToggleScreen, t.keep_screen, "", m.keep_screen, true, dpi)
+    out.line(.ToggleLogin, t.open_at_login, "", starts_at_login, true, dpi)
+    out.rule(dpi)
+    out.line(.Quit, t.quit, "Ctrl+Q", false, true, dpi)
+    out.h += scaled(EDGE, dpi)
+    out
+}
+
+/// The lines that can be chosen, from top to bottom.
+pub fn Layout.lines(l: Layout) -> Vec<awaken.Event> {
+    let out: Vec<awaken.Event> = []
+    for p in l.items { if p.piece is .Line { event, enabled, .. } { if enabled { out.push(event) } } }
+    out
+}
+
+pub fn Layout.at(l: Layout, x: i32, y: i32) -> Option<Target> {
+    for p in l.items {
+        if !p.area.holds(x, y) { continue }
+        match p.piece {
+            .Field { field } => { return .Some(.Field { field }) }
+            .Button => { return .Some(.Button) }
+            .Line { event, enabled, .. } => { return if enabled { .Some(.Line { event }) } else { .None } }
+            .Heading { .. } | .Rule | .Unit { .. } => {}
+        }
+    }
+    .None
+}
+
+/// Against the taskbar, centred on the icon, and never out of the usable part of the screen.
+/// `anchor` is the icon, or the mouse when Windows does not tell where the icon is.
+pub fn place(anchor: Rect, screen: Rect, work: Rect, w: i32, h: i32, gap: i32) -> Point {
+    let x = (anchor.left + anchor.right) / 2 - w / 2
+    let from_top = (anchor.top + anchor.bottom) / 2 < (screen.top + screen.bottom) / 2
+    let y = if from_top { std.num.max<i32>(anchor.bottom, work.top) + gap } else { std.num.min<i32>(anchor.top, work.bottom) - gap - h }
+    Point { x: within(x, work.left + gap, work.right - gap - w), y: within(y, work.top, work.bottom - h) }
+}
+
+priv fn within(n: i32, low: i32, high: i32) -> i32 { std.num.max<i32>(std.num.min<i32>(n, high), low) }
+
+priv fn Layout.add(mut l: Layout, piece: Piece, height: i32, inset: i32, dpi: u32) {
+    let side = scaled(inset, dpi)
+    let h = scaled(height, dpi)
+    l.items.push(Placed { piece: piece.clone(), area: Area { x: side, y: l.h, w: l.w - 2 * side, h } })
+    l.h += h
+}
+
+priv fn Layout.rule(mut l: Layout, dpi: u32) {
+    let h = scaled(1, dpi)
+    l.items.push(Placed { piece: .Rule, area: Area { x: 0, y: l.h + scaled(4, dpi), w: l.w, h } })
+    l.h += scaled(8, dpi) + h
+}
+
+priv fn Layout.line(mut l: Layout, event: awaken.Event, text: str, keys: str, ticked: bool, enabled: bool, dpi: u32) {
+    l.add(.Line { event, text: text.clone(), keys: keys.clone(), ticked, enabled }, LINE_HEIGHT, EDGE, dpi)
+}
+
+priv fn Layout.fields(mut l: Layout, t: awaken.Texts, dpi: u32) {
+    let side = scaled(SIDE, dpi)
+    let gap = scaled(FIELD_GAP, dpi)
+    let w = (l.w - 2 * side - 2 * gap) / 3
+    let h = scaled(32, dpi)
+    let top = l.h + scaled(8, dpi)
+    let units = [t.days.clone(), t.hours.clone(), t.minutes.clone()]
+    for i in 0..3u64 {
+        let x = side + i.to_i32() * (w + gap)
+        l.items.push(Placed { piece: .Field { field: awaken.DAYS + i.to_i64() }, area: Area { x, y: top, w, h } })
+        l.items.push(Placed { piece: .Unit { text: units[i].clone() }, area: Area { x, y: top + h, w, h: scaled(22, dpi) } })
+    }
+    let button = top + h + scaled(28, dpi)
+    l.items.push(Placed { piece: .Button, area: Area { x: side, y: button, w: l.w - 2 * side, h } })
+    l.h = button + h + scaled(8, dpi)
+}

@@ -1,0 +1,212 @@
+/// The Windows functions the app calls. Handles are plain numbers, 0 standing for none.
+namespace awaken.windows
+
+@derive(Copy, Eq, Show) @repr(C)
+pub struct Rect { left: i32 = 0, top: i32 = 0, right: i32 = 0, bottom: i32 = 0 }
+
+@derive(Copy) @repr(C)
+pub struct Point { x: i32 = 0, y: i32 = 0 }
+
+@derive(Copy) @repr(C)
+pub struct WndClass {
+    size: u32 = 80
+    style: u32 = 0
+    proc: std.ffi.CFn<fn(u64, u32, u64, i64) -> i64>
+    cls_extra: i32 = 0
+    wnd_extra: i32 = 0
+    instance: u64
+    icon: u64 = 0
+    cursor: u64
+    background: u64 = 0
+    menu_name: u64 = 0
+    class_name: u64
+    icon_small: u64 = 0
+}
+
+@derive(Copy) @repr(C)
+pub struct Msg { hwnd: u64 = 0, message: u32 = 0, w: u64 = 0, l: i64 = 0, time: u32 = 0, x: i32 = 0, y: i32 = 0, extra: u32 = 0 }
+
+@derive(Copy) @repr(C)
+pub struct PaintStruct { dc: u64 = 0, erase: i32 = 0, area: Rect = Rect {}, restore: i32 = 0, update: i32 = 0, reserved: [u32; 8] = [0u32; 8] }
+
+/// `NOTIFYICONDATAW`
+@derive(Copy) @repr(C)
+pub struct IconData {
+    size: u32 = 976
+    hwnd: u64
+    id: u32 = 1
+    flags: u32 = 0
+    callback: u32 = 0
+    icon: u64 = 0
+    tip: [u16; 128] = [0u16; 128]
+    state: u32 = 0
+    state_mask: u32 = 0
+    info: [u16; 256] = [0u16; 256]
+    version: u32 = 0
+    info_title: [u16; 64] = [0u16; 64]
+    info_flags: u32 = 0
+    guid: [u32; 4] = [0u32; 4]
+    balloon: u64 = 0
+}
+
+/// `NOTIFYICONIDENTIFIER`
+@derive(Copy) @repr(C)
+pub struct IconId { size: u32 = 40, hwnd: u64, id: u32 = 1, guid: [u32; 4] = [0u32; 4] }
+
+@derive(Copy) @repr(C)
+pub struct IconInfo { is_icon: i32 = 1, x: u32 = 0, y: u32 = 0, mask: u64, color: u64 }
+
+/// A negative `h` puts the first row at the top.
+@derive(Copy) @repr(C)
+pub struct BitmapInfo {
+    size: u32 = 40
+    w: i32
+    h: i32
+    planes: u16 = 1
+    bits: u16 = 32
+    compression: u32 = 0
+    image: u32 = 0
+    x_density: i32 = 0
+    y_density: i32 = 0
+    used: u32 = 0
+    important: u32 = 0
+}
+
+@derive(Copy) @repr(C)
+pub struct MonitorInfo { size: u32 = 40, all: Rect = Rect {}, work: Rect = Rect {}, flags: u32 = 0 }
+
+@derive(Copy) @repr(C)
+pub struct TrackMouse { size: u32 = 24, flags: u32 = 2, hwnd: u64, hover: u32 = 0 }
+
+/// `REASON_CONTEXT` with a plain text.
+@derive(Copy) @repr(C)
+pub struct Reason { version: u32 = 0, flags: u32 = 1, text: u64, pad: [u64; 2] = [0u64; 2] }
+
+@derive(Copy) @repr(C)
+pub struct PowerStatus { ac: u8 = 0, flag: u8 = 0, percent: u8 = 0, saver: u8 = 0, life: u32 = 0, full: u32 = 0 }
+
+pub extern service Win {
+    @c_symbol("awaken_wndproc") fn wndproc_cb() -> std.ffi.CFn<fn(u64, u32, u64, i64) -> i64>;
+
+    // Windows and messages
+    fn module(name: u64) -> u64 = "GetModuleHandleW";
+    fn register(c: WndClass) -> u16 = "RegisterClassExW";
+    fn create(ex: u32, @ptr class: [u16], @ptr title: [u16], style: u32, x: i32, y: i32, w: i32, h: i32, parent: u64, menu: u64, instance: u64, param: u64) -> u64 = "CreateWindowExW";
+    fn destroy(h: u64) -> i32 = "DestroyWindow";
+    fn find(@ptr class: [u16], title: u64) -> u64 = "FindWindowW";
+    fn def(h: u64, m: u32, w: u64, l: i64) -> i64 = "DefWindowProcW";
+    fn post(h: u64, m: u32, w: u64, l: i64) -> i32 = "PostMessageW";
+    fn peek(mut m: Msg, h: u64, lo: u32, hi: u32, remove: u32) -> i32 = "PeekMessageW";
+    fn translate(m: Msg) -> i32 = "TranslateMessage";
+    fn dispatch(m: Msg) -> i64 = "DispatchMessageW";
+    fn wait(n: u32, handles: u64, ms: u32, mask: u32, flags: u32) -> u32 = "MsgWaitForMultipleObjectsEx";
+    fn named_message(@ptr name: [u16]) -> u32 = "RegisterWindowMessageW";
+    fn let_through(h: u64, m: u32, action: u32, status: u64) -> i32 = "ChangeWindowMessageFilterEx";
+    fn show(h: u64, how: i32) -> i32 = "ShowWindow";
+    fn move_to(h: u64, after: i64, x: i32, y: i32, w: i32, h2: i32, flags: u32) -> i32 = "SetWindowPos";
+    fn set_foreground(h: u64) -> i32 = "SetForegroundWindow";
+    fn foreground() -> u64 = "GetForegroundWindow";
+    fn set_focus(h: u64) -> u64 = "SetFocus";
+    fn set_data(h: u64, index: i32, value: i64) -> i64 = "SetWindowLongPtrW";
+    fn data(h: u64, index: i32) -> i64 = "GetWindowLongPtrW";
+    fn set_frame(h: u64, what: u32, mut value: u32, size: u32) -> i32 = "DwmSetWindowAttribute";
+    fn key_state(key: i32) -> i16 = "GetKeyState";
+    fn cursor(mut p: Point) -> i32 = "GetCursorPos";
+    fn load_cursor(instance: u64, id: u64) -> u64 = "LoadCursorW";
+    fn track(mut t: TrackMouse) -> i32 = "TrackMouseEvent";
+    fn beep(kind: u32) -> i32 = "MessageBeep";
+    fn ticks() -> u64 = "GetTickCount64";
+
+    // Screens. `MonitorFromPoint` takes its point by value: x in the low half, y in the high one.
+    fn monitor_at(point: u64, or_else: u32) -> u64 = "MonitorFromPoint";
+    fn monitor(m: u64, mut info: MonitorInfo) -> i32 = "GetMonitorInfoW";
+    fn monitor_dpi(m: u64, kind: i32, mut x: u32, mut y: u32) -> i32 = "GetDpiForMonitor";
+    fn window_dpi(h: u64) -> u32 = "GetDpiForWindow";
+    fn metric(what: i32, dpi: u32) -> i32 = "GetSystemMetricsForDpi";
+
+    // Notification area
+    fn notify(what: u32, d: IconData) -> i32 = "Shell_NotifyIconW";
+    fn icon_place(id: IconId, mut r: Rect) -> i32 = "Shell_NotifyIconGetRect";
+    fn create_icon(i: IconInfo) -> u64 = "CreateIconIndirect";
+    fn destroy_icon(i: u64) -> i32 = "DestroyIcon";
+
+    // Drawing
+    fn begin_paint(h: u64, mut p: PaintStruct) -> u64 = "BeginPaint";
+    fn end_paint(h: u64, p: PaintStruct) -> i32 = "EndPaint";
+    fn invalidate(h: u64, area: u64, erase: i32) -> i32 = "InvalidateRect";
+    fn screen(h: u64) -> u64 = "GetDC";
+    fn release_screen(h: u64, dc: u64) -> i32 = "ReleaseDC";
+    fn memory(dc: u64) -> u64 = "CreateCompatibleDC";
+    fn delete_memory(dc: u64) -> i32 = "DeleteDC";
+    fn bitmap(dc: u64, w: i32, h: i32) -> u64 = "CreateCompatibleBitmap";
+    fn bitmap_of(w: i32, h: i32, planes: u32, bits: u32, @ptr px: [u32]) -> u64 = "CreateBitmap";
+    fn select(dc: u64, object: u64) -> u64 = "SelectObject";
+    fn delete(object: u64) -> i32 = "DeleteObject";
+    fn copy(to: u64, x: i32, y: i32, w: i32, h: i32, from: u64, sx: i32, sy: i32, op: u32) -> i32 = "BitBlt";
+    fn put_pixels(dc: u64, x: i32, y: i32, w: u32, h: u32, sx: i32, sy: i32, first: u32, count: u32, @ptr px: [u32], info: BitmapInfo, usage: u32) -> i32 = "SetDIBitsToDevice";
+    fn font(h: i32, w: i32, slant: i32, angle: i32, weight: i32, italic: u32, underline: u32, strike: u32, charset: u32, precision: u32, clip: u32, quality: u32, family: u32, @ptr name: [u16]) -> u64 = "CreateFontW";
+    fn text_color(dc: u64, color: u32) -> u32 = "SetTextColor";
+    fn text_behind(dc: u64, mode: i32) -> i32 = "SetBkMode";
+    fn text(dc: u64, @ptr s: [u16], n: i32, mut area: Rect, how: u32) -> i32 = "DrawTextW";
+    fn text_size(dc: u64, @ptr s: [u16], n: i32, mut size: Point) -> i32 = "GetTextExtentPoint32W";
+    fn flush() -> i32 = "GdiFlush";
+
+    // Power
+    fn request(r: Reason) -> u64 = "PowerCreateRequest";
+    fn request_set(h: u64, kind: i32) -> i32 = "PowerSetRequest";
+    fn request_clear(h: u64, kind: i32) -> i32 = "PowerClearRequest";
+    fn power(mut p: PowerStatus) -> i32 = "GetSystemPowerStatus";
+
+    // Settings
+    fn read_setting(root: u64, @ptr key: [u16], @ptr name: [u16], kinds: u32, kind: u64, @ptr mut out: [u16], mut size: u32) -> i32 = "RegGetValueW";
+    fn write_setting(root: u64, @ptr key: [u16], @ptr name: [u16], kind: u32, @ptr value: [u16], size: u32) -> i32 = "RegSetKeyValueW";
+    fn delete_setting(root: u64, @ptr key: [u16], @ptr name: [u16]) -> i32 = "RegDeleteKeyValueW";
+    fn ui_language() -> u16 = "GetUserDefaultUILanguage";
+    fn language_name(language: u32, @ptr mut out: [u16], n: i32, flags: u32) -> i32 = "LCIDToLocaleName";
+    fn open(h: u64, verb: u64, @ptr what: [u16], args: u64, dir: u64, how: i32) -> u64 = "ShellExecuteW";
+    fn program(module: u64, @ptr mut out: [u16], n: u32) -> u32 = "GetModuleFileNameW";
+
+    // Memory, handles and errors
+    fn alloc(flags: u32, n: u64) -> u64 = "LocalAlloc";
+    fn free(p: u64) -> u64 = "LocalFree";
+    fn copy_text(to: u64, @ptr from: [u16], n: u64) = "RtlMoveMemory";
+    fn mutex(security: u64, owned: i32, @ptr name: [u16]) -> u64 = "CreateMutexW";
+    fn close(h: u64) -> i32 = "CloseHandle";
+    fn error() -> u32 = "GetLastError";
+}
+
+/// `s` in UTF-16, ended by a zero.
+pub fn wide(s: str) -> Vec<u16> { std.sys.utf8_to_utf16_nul(s) }
+
+/// A copy of `s` at a fixed address, for the structures that point to a text. Free it with `Win.free`.
+pub fn wide_at(s: str) -> u64 needs { Win } {
+    let units = wide(s)
+    let at = Win.alloc(0x40, units.len() * 2)
+    if at != 0 { Win.copy_text(at, units, units.len() * 2) }
+    at
+}
+
+const HKCU: u64 = 0xFFFF_FFFF_8000_0001
+
+/// A value of the user's registry, as raw UTF-16 units: at most 1 KB.
+pub fn setting(key: str, name: str) -> Option<Vec<u16>> needs { Win } {
+    let out: Vec<u16> = std.Vec.filled<u16>(512, 0)
+    let size: u32 = 1024
+    if Win.read_setting(HKCU, wide(key), wide(name), 0xFFFF, 0, mut out, mut size) != 0 { return .None }
+    out.truncate((size.to_u64() + 1) / 2)
+    .Some(out)
+}
+
+pub fn write_text_setting(key: str, name: str, value: str) -> i32 needs { Win } {
+    let units = wide(value)
+    Win.write_setting(HKCU, wide(key), wide(name), 1, units, (units.len() * 2).to_u32())
+}
+
+pub fn delete_setting(key: str, name: str) -> i32 needs { Win } { Win.delete_setting(HKCU, wide(key), wide(name)) }
+
+/// The text before the first zero.
+pub fn text_of(units: Vec<u16>) -> str {
+    let n: u64 = 0
+    while n < units.len() && units[n] != 0 { n += 1 }
+    std.utf16.utf16_to_utf8_lossy(units.view_of()[0..n])
+}
