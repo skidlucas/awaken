@@ -42,6 +42,8 @@ You need a Mac with Apple Silicon and macOS 15 or newer.
 
 An eye appears in the menu bar. To have it back every time you log in, tick "Open at login" ("Lancer au démarrage") in the menu.
 
+To find the app, search for "awaken" in Spotlight or Raycast. Opening it again while it runs opens its menu.
+
 To update, run `git pull`, then `./macos/build-app.sh --install` and `open` again. Installing closes the running app, which ends its session.
 
 ## Install on Windows
@@ -96,7 +98,7 @@ rm -rf ~/Applications/awaken.app ~/Library/Application\ Support/awaken
 export PATH="$HOME/.blood/bin:$PATH"
 blood check
 blood test
-./macos/build-app.sh    # on a Mac: builds build/awaken.app without installing it
+./macos/build-app.sh    # on a Mac: builds build/macos.noindex/awaken.app without installing it
 ./windows/build.sh      # on Linux or WSL: builds build/awaken.exe
 ```
 
@@ -112,6 +114,8 @@ blood test
 | `windows/`: `menu`, `tray`, `power`, `battery`, `login`, `language` | How Windows answers |
 | `windows/`: `layout`, `painter`, `canvas`, `eye`, `theme` | What the menu and the icon look like on Windows |
 | `windows/`: `win32` | The Windows functions called from Blood |
+
+`icon.svg` is the source of `macos/awaken.icns` and `windows/awaken.ico`: export both again after changing it. The Windows one leaves out the empty margin.
 
 Declare any new macOS call in `macos/macos.blood` and in the `symbols` list of `macos/package.blood`, and any new Windows call in `windows/win32.blood` and `windows/package.blood`.
 

@@ -18,6 +18,7 @@ const PICK_QUIT: i64 = -4
 const PICK_LOGIN: i64 = -5
 const POWER_CHANGED: i64 = -6
 const MENU_CLOSED: i64 = -7
+const OPEN_MENU: i64 = -8
 
 /// Takes the place of the typed sequence once the arrows have chosen a line, with the time of the key.
 const LINE_CHOSEN: str = "↓"
@@ -101,8 +102,10 @@ priv fn open_bar() -> Bar needs { Mac } {
     let _ = Mac.add_action(target_cls, Mac.sel(c"fieldChanged:"), Mac.field_changed_cb(), c"v@:@")
     let _ = Mac.add_highlight(target_cls, Mac.sel(c"menu:willHighlightItem:"), Mac.highlight_cb(), c"v@:@@")
     let _ = Mac.add_command(target_cls, Mac.sel(c"control:textView:doCommandBySelector:"), Mac.field_command_cb(), c"B@:@@:")
+    let _ = Mac.add_reopen(target_cls, Mac.sel(c"applicationShouldHandleReopen:hasVisibleWindows:"), Mac.reopened_cb(), c"B@:@B")
     Mac.register_pair(target_cls)
     let target = Mac.init(Mac.alloc(target_cls))
+    Mac.set_delegate(app, target)
 
     let item = Mac.retain(Mac.status_item(Mac.system_bar(Mac.status_bar_cls()), -1.0))
     let button = Mac.status_button(item)
@@ -255,6 +258,7 @@ priv fn picked(bar: Bar, tag: i64) -> Option<Event> needs { Mac } {
     if tag == PICK_QUIT { return .Some(.Quit) }
     if tag == POWER_CHANGED { return .Some(.Tick) }
     if tag == MENU_CLOSED { return .Some(.MenuClosed) }
+    if tag == OPEN_MENU { Mac.perform_click(bar.button, .None) }
     .None
 }
 
@@ -262,6 +266,12 @@ priv fn picked(bar: Bar, tag: i64) -> Option<Event> needs { Mac } {
 priv fn post_pick(tag: i64) needs { Mac } {
     let ev = Mac.other_event(Mac.event_cls(), EVENT_PICK, Point { x: 0.0, y: 0.0 }, 0, 0.0, 0, .None, 0, tag, 0)
     Mac.post_event(Mac.app(Mac.app_cls()), ev, false)
+}
+
+/// Called by macOS when the user opens the app again, from Spotlight for example, while it runs.
+@c_fn("awaken_reopened") pub fn reopened(_this: Obj, _cmd: Sel, _app: Obj, _visible: bool) -> bool {
+    provide { Mac } { post_pick(OPEN_MENU) }
+    false
 }
 
 /// Called by macOS when the Mac is plugged in or out, and as the battery level changes.

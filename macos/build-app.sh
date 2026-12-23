@@ -1,13 +1,15 @@
 #!/bin/sh
-# Builds build/awaken.app. With --install, copies it to ~/Applications.
+# Builds build/macos.noindex/awaken.app. With --install, copies it to ~/Applications.
+# Spotlight skips folders named .noindex: it only finds the installed app.
 set -eu
 cd "$(dirname "$0")"
 PATH="$HOME/.blood/bin:$PATH"
 
-APP=../build/awaken.app
+APP=../build/macos.noindex/awaken.app
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 blood build awaken.main --release -o "$APP/Contents/MacOS/awaken"
+cp awaken.icns "$APP/Contents/Resources/"
 
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -17,6 +19,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>CFBundleIdentifier</key><string>local.awaken</string>
     <key>CFBundleName</key><string>awaken</string>
     <key>CFBundleExecutable</key><string>awaken</string>
+    <key>CFBundleIconFile</key><string>awaken</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>0.1.0</string>
     <key>CFBundleDevelopmentRegion</key><string>en</string>

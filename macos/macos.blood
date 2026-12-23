@@ -25,6 +25,7 @@ pub extern service Mac {
     fn add_filter(cls: Obj, sel: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj, u64, u64, Option<Obj>) -> bool>, types: std.ffi.CStr) -> u8 = "class_addMethod";
     fn add_command(cls: Obj, sel: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj, Obj, Sel) -> bool>, types: std.ffi.CStr) -> u8 = "class_addMethod";
     fn add_highlight(cls: Obj, sel: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj, Option<Obj>) -> ()>, types: std.ffi.CStr) -> u8 = "class_addMethod";
+    fn add_reopen(cls: Obj, sel: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj, bool) -> bool>, types: std.ffi.CStr) -> u8 = "class_addMethod";
     fn sel(name: std.ffi.CStr) -> Sel = "sel_registerName";
 
     @objc_class("NSObject") fn object_cls() -> Obj;
@@ -79,7 +80,7 @@ pub extern service Mac {
     @objc("imageWithSystemSymbolName:accessibilityDescription:") fn symbol(cls: Obj, name: Obj, label: Obj) -> Option<Obj>;
     @objc("setMenu:") fn set_menu(item: Obj, menu: Obj);
 
-    @objc("setDelegate:") fn set_delegate(menu: Obj, delegate: Obj);
+    @objc("setDelegate:") fn set_delegate(o: Obj, delegate: Obj);
     @objc("setAutoenablesItems:") fn set_autoenables(menu: Obj, on: bool);
     @objc("initWithTitle:action:keyEquivalent:") fn init_item(item: Obj, title: Obj, action: Sel, key: Obj) -> Obj;
     @objc("setTarget:") fn set_target(o: Obj, target: Obj);
@@ -177,6 +178,7 @@ pub extern service Mac {
     @c_symbol("awaken_field_typed") fn field_typed_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, u64, u64, Option<Obj>) -> bool>;
     @c_symbol("awaken_power_changed") fn power_changed_cb() -> std.ffi.CFn<fn(Option<Obj>) -> ()>;
     @c_symbol("awaken_field_command") fn field_command_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, Obj, Sel) -> bool>;
+    @c_symbol("awaken_reopened") fn reopened_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, bool) -> bool>;
     @c_symbol("awaken_row_moved") fn row_moved_cb() -> std.ffi.CFn<fn(Obj, Sel) -> ()>;
 }
 
