@@ -28,7 +28,7 @@ Ces essais portent sur des variantes de test construites hors du projet, avec le
 | ✅ | CPU sur 10 minutes de session | 0,03 % en moyenne (objectif : moins de 0,1 %). Insomnia 0.1.0 au même moment : 41 %, défaut corrigé par son auteur en 0.2.0 |
 | ✅ | Mémoire pendant cette mesure | 78 Mo, contre 249 Mo pour Insomnia |
 | ✅ | Mémoire, environ 10 600 redessins | Stable à 83 Mo |
-| ✅ | Logique et boucle | 35 tests (`blood test`) |
+| ✅ | Logique et boucle | 37 tests (`blood test`) |
 
 ## À vérifier à la main
 

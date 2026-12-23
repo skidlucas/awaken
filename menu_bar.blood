@@ -102,6 +102,7 @@ priv fn open_bar() -> Bar needs { Mac } {
     let _ = Mac.add_action(target_cls, Mac.sel(c"menuNeedsUpdate:"), Mac.menu_opening_cb(), c"v@:@")
     let _ = Mac.add_action(target_cls, Mac.sel(c"fieldChanged:"), Mac.field_changed_cb(), c"v@:@")
     let _ = Mac.add_highlight(target_cls, Mac.sel(c"menu:willHighlightItem:"), Mac.highlight_cb(), c"v@:@@")
+    let _ = Mac.add_command(target_cls, Mac.sel(c"control:textView:doCommandBySelector:"), Mac.field_command_cb(), c"B@:@@:")
     Mac.register_pair(target_cls)
     let target = Mac.init(Mac.alloc(target_cls))
 
@@ -163,6 +164,7 @@ priv fn add_field(row: Obj, cls: Obj, target: Obj, tag: i64, x: f64, unit: std.f
     Mac.set_target(field, target)
     Mac.set_action(field, Mac.sel(c"submit:"))
     Mac.set_sends_on_end(Mac.cell(field), false)
+    Mac.set_delegate(field, target)
     Mac.set_spoken_name(field, ns(unit))
     Mac.observe(Mac.default_center(Mac.center_cls()), target, Mac.sel(c"fieldChanged:"), ns(c"NSControlTextDidChangeNotification"), field)
     add_right_aligned(row, field)
@@ -343,7 +345,7 @@ priv fn key_of(ev: Obj) -> u16 needs { Mac } {
         if arrow && on_line {
             Mac.set_identifier(row, .Some(ns_text(mark)))
             focus(row, HOURS)
-        } else if line_chosen(menu) && (on_line || arrow && !has_mark(row, mark)) {
+        } else if line_chosen(menu) && (on_line || key == 0 || arrow && !has_mark(row, mark)) {
             // The mouse took over, or the arrows came back to the fields. macOS also announces the
             // fields right after each line, during the same keystroke: that one does not count.
             Mac.set_identifier(row, .Some(ns_text(LINE_LEFT)))
@@ -476,7 +478,11 @@ priv fn accepts(field: Obj, editor: Obj, from: u64, replaced: u64, typed: Option
         Mac.set_identifier(row, if kept is .Some(sequence) { .Some(ns_text(sequence)) } else { .None })
         return true
     }
-    if (has_mark(row, LINE_CHOSEN) || has_mark(row, LINE_LEFT)) && !(read_typed(text) is .Refused) {
+    let after_arrows = has_mark(row, LINE_CHOSEN) || has_mark(row, LINE_LEFT)
+    if after_arrows && Mac.tag(field) != HOURS {
+        // Tab went on to another field, to change only that one.
+        Mac.set_identifier(row, .None)
+    } else if after_arrows && !(read_typed(text) is .Refused) {
         // Typing again after the arrows starts a new duration.
         clear_fields(row)
         Mac.set_identifier(row, .Some(ns(c"")))
@@ -490,6 +496,8 @@ priv fn accepts(field: Obj, editor: Obj, from: u64, replaced: u64, typed: Option
     let sequence = if ongoing is .None && at_end && only_hours(row, field) {
         // A digit replaces what is selected, a letter says what it was.
         Option<str>.Some(if replaced > 0 && key is .Digits { .. } { "" } else { current.clone() })
+    } else if ongoing is .None && names_new_number(row, field, key, from, replaced) {
+        Option<str>.Some(current.clone())
     } else { ongoing }
     match key {
         .Digits { text: digits } => {
@@ -526,6 +534,30 @@ priv fn without_last_digit(row: Obj, field: Obj, editor: Obj, from: u64, replace
         if tag != r.focus && number_in_field(r, tag) != field_value(row, tag) { return .None }
     }
     .Some(kept)
+}
+
+/// `30m` typed over 3 h 30: the number replaced the hours, but its letter says it is not hours.
+priv fn names_new_number(row: Obj, field: Obj, key: Typed, from: u64, replaced: u64) -> bool needs { Mac } {
+    let .Letter { text: letter } = key else { return false }
+    Mac.tag(field) == HOURS && unit_of(letter) != HOURS && replaced == 0 && from > 0 && field_value(row, DAYS) == 0
+}
+
+/// Erasing in an empty field goes back to the number before it, selected.
+@c_fn("awaken_field_command") pub fn field_command(_this: Obj, _cmd: Sel, field: Obj, editor: Obj, command: Sel) -> bool {
+    provide { Mac } {
+        if command != Mac.sel(c"deleteBackward:") || Mac.utf8(Mac.editor_text(editor)) != .Some("") { return false }
+        let .Some(row) = Mac.superview(field) else { return false }
+        let tag = Mac.tag(field) - 1
+        while tag >= DAYS {
+            if field_value(row, tag) > 0 {
+                Mac.set_identifier(row, .None)
+                focus(row, tag)
+                return true
+            }
+            tag -= 1
+        }
+        false
+    }
 }
 
 /// The fields then look as if a number had just been typed, or nothing, so typing goes on from there.

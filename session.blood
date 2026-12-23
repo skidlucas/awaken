@@ -56,6 +56,7 @@ pub fn Battery.is_low(b: Battery) -> bool { b.on_battery && b.percent <= LOW_BAT
 
 pub fn step(mut s: State, ev: Event, now: std.time.Timestamp, battery: Battery) -> Vec<Action> {
     let actions: Vec<Action> = []
+    let told = s.battery_low
     s.battery_low = battery.is_low()
     if !s.battery_low { s.battery_refused = false }
     if s.until is .Some(end) {
@@ -68,8 +69,9 @@ pub fn step(mut s: State, ev: Event, now: std.time.Timestamp, battery: Battery) 
     }
     match ev {
         .Add { minutes } => {
-            s.battery_refused = battery.is_low()
-            if s.battery_refused { actions.push(.Beep) } else {
+            // The menu already said so to someone who asks on a battery known to be low.
+            s.battery_refused = s.battery_low && (s.battery_refused || !told)
+            if s.battery_low { actions.push(.Beep) } else {
                 s.battery_stopped = false
                 let running = s.until is .Some(_)
                 let from = if s.until is .Some(end) { end.ns } else { now.ns }
@@ -125,7 +127,9 @@ pub fn menu_view(s: State, now: std.time.Timestamp, zone: i64, end_zone: i64) ->
     MenuView {
         until: if s.until is .Some(end) { .Some(end_label(end, end_zone, now, zone)) } else { .None }
         keep_screen: s.keep_screen
-        notice: if s.battery_low && s.warns() {
+        notice: if s.battery_low && s.battery_stopped {
+            .Some("Arrêté par la batterie : branche")
+        } else if s.battery_refused {
             .Some("Batterie : branche, puis relance")
         } else if s.battery_stopped {
             .Some("Arrêté par la batterie : relance")

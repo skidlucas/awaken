@@ -5,7 +5,7 @@
 namespace awaken
 
 @derive(Copy) @repr(transparent) pub struct Obj { priv raw: u64 }
-@derive(Copy) @repr(transparent) pub struct Sel { priv raw: u64 }
+@derive(Copy, Eq) @repr(transparent) pub struct Sel { priv raw: u64 }
 @derive(Copy) @repr(transparent) pub struct Pool { priv raw: u64 }
 @derive(Copy) @repr(C) pub struct Point { x: f64, y: f64 }
 @derive(Copy) @repr(C) pub struct Range { from: u64, len: u64 }
@@ -23,6 +23,7 @@ pub extern service Mac {
     fn add_notice(cls: Obj, sel: Sel, f: std.ffi.CFn<fn(Obj, Sel) -> ()>, types: std.ffi.CStr) -> u8 = "class_addMethod";
     /// For a method taking an `NSRange` third, which C passes like two integers.
     fn add_filter(cls: Obj, sel: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj, u64, u64, Option<Obj>) -> bool>, types: std.ffi.CStr) -> u8 = "class_addMethod";
+    fn add_command(cls: Obj, sel: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj, Obj, Sel) -> bool>, types: std.ffi.CStr) -> u8 = "class_addMethod";
     fn add_highlight(cls: Obj, sel: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj, Option<Obj>) -> ()>, types: std.ffi.CStr) -> u8 = "class_addMethod";
     fn sel(name: std.ffi.CStr) -> Sel = "sel_registerName";
 
@@ -172,6 +173,7 @@ pub extern service Mac {
     @c_symbol("awaken_field_clicked") fn field_clicked_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> ()>;
     @c_symbol("awaken_field_typed") fn field_typed_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, u64, u64, Option<Obj>) -> bool>;
     @c_symbol("awaken_power_changed") fn power_changed_cb() -> std.ffi.CFn<fn(Option<Obj>) -> ()>;
+    @c_symbol("awaken_field_command") fn field_command_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, Obj, Sel) -> bool>;
     @c_symbol("awaken_row_moved") fn row_moved_cb() -> std.ffi.CFn<fn(Obj, Sel) -> ()>;
 }
 
