@@ -101,6 +101,19 @@ These checks ran on test variants built outside the project, from the same code 
 | ✅ | French and English (23 December) | The menu opened in both, forced with `-AppleLanguages`, and in French by default on this French Mac. All 38 keyboard and mouse checks passed in French |
 | ✅ | Move to English (23 December) | Every heading fits the menu. 37 of 38 replayed keyboard and mouse checks passed; the other one passed 3 times out of 3 when run again |
 
+## Moving to Blood 0.0.26 (29 December 2026)
+
+No code change: only the pinned version moved. The `{ CONST }` pattern, whose meaning changed without an error, is not used anywhere.
+
+| | Point | Result |
+|---|---|---|
+| ✅ | `blood check`, `blood lint`, `blood test` | Pass. 62 tests, the same 4 pieces of lint advice as before |
+| ✅ | Mac: icon, menu, ready-made and typed durations, "Keep screen on", "Stop now", reopening, "Quit" | Work, driven by a program with the screen on |
+| ✅ | Mac: end of a 1-minute session, `kill -9` during a session | The request goes |
+| ✅ | Mac: old and new versions side by side | CPU when idle 0.003% for both (5 minutes). Own memory when idle 15.1 MB for both, 27.2 and 26.7 MB after the same 16 openings |
+| ✅ | Windows: `windows/build.sh`, run on a Mac with LLVM 23.1.5 and MinGW-w64 14 | Builds, with the same Windows libraries. 0.7 MB instead of 0.6 |
+| ⚠️ | Windows: running the app | Not done, still to check on the PC |
+
 ## To check by hand
 
 - ✅ **awaken keeps the Mac awake**: on 23 December, screen locked and off, with awaken alone asking to stay awake from 8:24 to 8:40 (sleep set to 1 minute, `SleepDisabled` at 0), the log shows no sleep. There was no control run without awaken.

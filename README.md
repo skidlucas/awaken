@@ -24,11 +24,11 @@ You need a Mac with Apple Silicon and macOS 15 or newer.
    xcode-select --install
    ```
 
-2. Install Blood 0.0.19:
+2. Install Blood 0.0.26:
 
    ```sh
    curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh
-   sh install.sh --version 0.0.19
+   sh install.sh --version 0.0.26
    ```
 
 3. Get the project, then build and install the app:
@@ -50,7 +50,7 @@ To update, run `git pull`, then `./macos/build-app.sh --install` and `open` agai
 
 You need 64-bit Windows 10 or 11 (only 11 was tested), a processor with AVX2, and WSL to build the app. Nothing has to be installed on Windows itself.
 
-1. In WSL, install Blood 0.0.19 as above, then the tools which turn its code into a Windows program. On Arch Linux:
+1. In WSL, install Blood 0.0.26 as above, then the tools which turn its code into a Windows program. On Arch Linux:
 
    ```sh
    sudo pacman -S clang lld llvm mingw-w64-crt
