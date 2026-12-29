@@ -112,7 +112,8 @@ No code change: only the pinned version moved. The `{ CONST }` pattern, whose me
 | ✅ | Mac: end of a 1-minute session, `kill -9` during a session | The request goes |
 | ✅ | Mac: old and new versions side by side | CPU when idle 0.003% for both (5 minutes). Own memory when idle 15.1 MB for both, 27.2 and 26.7 MB after the same 16 openings |
 | ✅ | Windows: `windows/build.sh`, run on a Mac with LLVM 23.1.5 and MinGW-w64 14 | Builds, with the same Windows libraries. 0.7 MB instead of 0.6 |
-| ⚠️ | Windows: running the app | Not done, still to check on the PC |
+| ✅ | Windows: running the app, built and installed on the PC with LLVM 23.1.5 | With real clicks and keys: the eye closed then open, menu, 30 minutes and `3h30`, "Keep screen on" ticked then unticked, "Stop now", `Ctrl+S`, "Quit" during a session, reopening from the Start menu with and without a session, starting from it when closed. `powercfg /requests` was right after each one. End of a 1-minute session: request there at 58.5 s, gone at 61.5 s |
+| ✅ | Windows: old and new versions one after the other | CPU when idle 0.0005% and 0.0006% of one core (1 minute). Own memory when idle 4.0 MB for both, 5.0 and 5.1 MB after 40 openings, done with messages. When alternated, 23 to 25 million processor cycles per opening for both |
 
 ## To check by hand
 
