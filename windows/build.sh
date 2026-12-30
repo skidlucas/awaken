@@ -12,7 +12,7 @@ PATH="$PATH:$HOME/.blood/bin:$TOOLS/bin"
 for lib in "${MINGW_LIB:-}" /usr/x86_64-w64-mingw32/lib "$TOOLS/mingw/lib"; do
     if [ -n "$lib" ] && [ -f "$lib/crt2.o" ]; then LIB=$lib; break; fi
 done
-[ -n "${LIB:-}" ] || { echo "MinGW-w64 libraries not found: install mingw-w64-crt" >&2; exit 1; }
+[ -n "${LIB:-}" ] || { echo "MinGW-w64 libraries not found: install mingw-w64-crt (Arch) or mingw-w64-x86-64-dev (Ubuntu)" >&2; exit 1; }
 
 TARGET=x86_64-pc-windows-msvc
 WORK=../build/windows
@@ -33,8 +33,9 @@ echo '@_fltused = global i32 0' | clang -c --target=$TARGET -Wno-override-module
 llvm-dlltool -m i386:x86-64 -d ntdll.def -l "$WORK/ntdll.lib"
 llvm-rc /FO "$WORK/app.res" app.rc
 
+# The MinGW-w64 libraries of Ubuntu 24.04 look for the start of the program under GNU's name for it.
 lld-link /lldmingw /entry:mainCRTStartup /subsystem:windows /stack:8388608 /opt:ref /opt:safeicf \
-    /alternatename:___chkstk_ms=__chkstk "/out:$OUT" \
+    /alternatename:___chkstk_ms=__chkstk /alternatename:__image_base__=__ImageBase "/out:$OUT" \
     "$LIB/crt2.o" "$WORK"/obj/*.obj "$WORK/app.res" \
     "$LIB/libmingw32.a" "$LIB/libmingwex.a" "$LIB/libucrt.a" "$LIB/libkernel32.a" "$LIB/libuser32.a" \
     "$LIB/libgdi32.a" "$LIB/libadvapi32.a" "$LIB/libshell32.a" "$LIB/libdwmapi.a" "$LIB/libshcore.a" \
