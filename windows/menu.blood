@@ -124,9 +124,7 @@ priv fn Ui.next(mut u: Ui, timeout: Option<std.time.Duration>) -> awaken.Event n
         .Some(Win.ticks() + ((std.num.max<i64>(d.ns, 0) + 999_999) / 1_000_000).to_u64() + 16)
     } else { .None }
     while true {
-        if u.pending.len() > 0 {
-            let ev = u.pending[0]
-            let _ = u.pending.remove(0) ?? ev
+        if u.take_pending() is .Some(ev) {
             if ev is .Quit { remove_icon(u.hwnd) }
             return ev
         }
@@ -143,6 +141,8 @@ priv fn Ui.next(mut u: Ui, timeout: Option<std.time.Duration>) -> awaken.Event n
     }
     .Tick
 }
+
+priv fn Ui.take_pending(mut u: Ui) -> Option<awaken.Event> { try { .Some(u.pending.remove(0)?) } catch { std.NotFound { .. } => .None } }
 
 priv fn Ui.handle(mut u: Ui, m: Msg) needs { Win } {
     if m.message == ICON_MESSAGE { u.icon_event((m.l & 0xFFFF).to_u64()); return }

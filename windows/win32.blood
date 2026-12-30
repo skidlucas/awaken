@@ -7,7 +7,7 @@ pub struct Rect { left: i32 = 0, top: i32 = 0, right: i32 = 0, bottom: i32 = 0 }
 @derive(Copy) @repr(C)
 pub struct Point { x: i32 = 0, y: i32 = 0 }
 
-@derive(Copy) @repr(C)
+@repr(C)
 pub struct WndClass {
     size: u32 = 80
     style: u32 = 0
@@ -26,11 +26,11 @@ pub struct WndClass {
 @derive(Copy) @repr(C)
 pub struct Msg { hwnd: u64 = 0, message: u32 = 0, w: u64 = 0, l: i64 = 0, time: u32 = 0, x: i32 = 0, y: i32 = 0, extra: u32 = 0 }
 
-@derive(Copy) @repr(C)
+@repr(C)
 pub struct PaintStruct { dc: u64 = 0, erase: i32 = 0, area: Rect = Rect {}, restore: i32 = 0, update: i32 = 0, reserved: [u32; 8] = [0u32; 8] }
 
 /// `NOTIFYICONDATAW`
-@derive(Copy) @repr(C)
+@repr(C)
 pub struct IconData {
     size: u32 = 976
     hwnd: u64
