@@ -2,9 +2,13 @@
 
 Keeps your Mac or your Windows PC awake for as long as you choose, from the menu bar or the notification area. Written in [Blood](https://blood-lang.org).
 
-<img src="menu.png" alt="The menu without a session, then during one" width="324">
+On a Mac:
 
-<img src="menu-windows.png" alt="The menu on Windows, in French" width="596">
+<img src="menu.png" alt="The Mac menu in English: without a session, then during one" width="324">
+
+On Windows:
+
+<img src="menu-windows.png" alt="The Windows menu in English: 3 hours 30 typed without a session, then 30 minutes typed during one" width="596">
 
 - Ready-made durations, or your own in days, hours and minutes.
 - Time left shown in the menu bar on a Mac, and when the mouse is over the icon on Windows. Add time or stop early.
