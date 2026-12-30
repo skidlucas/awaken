@@ -4,7 +4,7 @@ Keeps your Mac or your Windows PC awake for as long as you choose, from the menu
 
 On a Mac:
 
-<img src="menu.png" alt="The Mac menu in English: without a session, then during one" width="324">
+<img src="menu.png" alt="The Mac menu in English: 3 hours 30 typed without a session, then 30 minutes typed during one" width="560">
 
 On Windows:
 
