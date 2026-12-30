@@ -18,6 +18,8 @@ On Windows:
 
 awaken does not keep the computer awake with the lid closed.
 
+It was built and tested with Blood 0.0.26. The language still changes without backward compatibility, so nothing guarantees that it works with the current version.
+
 ## Install on a Mac
 
 You need a Mac with Apple Silicon and macOS 15 or newer.
@@ -38,7 +40,7 @@ You need a Mac with Apple Silicon and macOS 15 or newer.
 3. Get the project, then build and install the app:
 
    ```sh
-   gh repo clone skidlucas/awaken
+   git clone https://github.com/skidlucas/awaken.git
    cd awaken
    ./macos/build-app.sh --install
    open ~/Applications/awaken.app
@@ -54,7 +56,13 @@ To update, run `git pull`, then `./macos/build-app.sh --install` and `open` agai
 
 You need 64-bit Windows 10 or 11 (only 11 was tested), a processor with AVX2, and WSL to build the app. Nothing has to be installed on Windows itself.
 
-1. In WSL, install Blood 0.0.26 as above, then the tools which turn its code into a Windows program. On Arch Linux:
+1. In WSL, install Blood 0.0.26 as above, then the tools which turn its code into a Windows program. On Ubuntu 24.04 or newer:
+
+   ```sh
+   sudo apt install clang lld llvm mingw-w64-x86-64-dev
+   ```
+
+   On Arch Linux:
 
    ```sh
    sudo pacman -S clang lld llvm mingw-w64-crt
@@ -63,16 +71,18 @@ You need 64-bit Windows 10 or 11 (only 11 was tested), a processor with AVX2, an
 2. Get the project, build it and install it:
 
    ```sh
+   git clone https://github.com/skidlucas/awaken.git
+   cd awaken
    ./windows/build.sh --install
    ```
 
 3. Press the Windows key, type "awaken" and press Enter. Opening it again while it runs opens its menu.
 
+The app is not signed by a publisher Windows knows, so Smart App Control or an antivirus may block it.
+
 Windows 11 hides new icons behind the arrow `^`: drag the eye next to the clock to always see it. To have it back every time you log in, tick "Open at login" in the menu.
 
-To update, run `git pull`, then step 2 and step 3 again. Installing closes the running app, which ends its session.
-
-`workspace.blood` pins the Blood version, because the language still changes without backward compatibility.
+To update, run `git pull`, then `./windows/build.sh --install` and step 3 again. Installing closes the running app, which ends its session.
 
 ## Use
 
@@ -106,6 +116,10 @@ blood test
 ./windows/build.sh      # on Linux or WSL: builds build/awaken.exe
 ```
 
+`workspace.blood` pins the Blood version.
+
+`windows/build.sh` looks for the MinGW-w64 libraries in the folder named by `MINGW_LIB`, then where the packages above put them. To use tools you unpacked yourself, set `AWAKEN_TOOLS` to a folder holding `bin/` and `mingw/lib/` (by default `~/.local/share/awaken-tools`).
+
 | Files | Role |
 |---|---|
 | `core/`: `session`, `duration`, `typing` | The rules: durations, typing, low battery |
@@ -125,4 +139,6 @@ The eye next to the clock is another drawing, with one state each for no session
 
 Declare any new macOS call in `macos/macos.blood` and in the `symbols` list of `macos/package.blood`, and any new Windows call in `windows/win32.blood` and `windows/package.blood`.
 
-[PLAN.md](PLAN.md) explains the original choices. [RESULTS.md](RESULTS.md) lists what has been checked and what has not.
+## License
+
+[MIT](LICENSE)
