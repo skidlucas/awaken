@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    # The oldest Ubuntu the README names: its LLVM and MinGW-w64 are older than those of Arch.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld llvm mingw-w64-x86-64-dev
+      - name: Install the Blood version of workspace.blood
+        run: |
+          version=$(sed -n 's/.*toolchain: "\(.*\)".*/\1/p' workspace.blood)
+          curl -fsSL -o "$RUNNER_TEMP/install.sh" "https://github.com/anomalyco/blood/raw/v$version/tools/install/install.sh"
+          sh "$RUNNER_TEMP/install.sh" --version "$version"
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - run: blood check
+      - run: blood lint
+      - run: blood test
+      - run: ./windows/build.sh
